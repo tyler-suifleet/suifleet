@@ -6,9 +6,9 @@ ARG SUI_VERSION=testnet-v1.81.1
 ARG SUI_SHA256=d921910fdedf5ae2bc3f08a7236c57819a457ce53a8cc60c85f3653c7831b5d4
 # Transaction CLI for live networks only (scripts/sui_toolchain.py). It must
 # support the network's protocol version; SUI_VERSION stays the compiler.
-ARG SUI_NETWORK_VERSION=testnet-v1.84.0
-ARG SUI_NETWORK_SHA256=0f006fb4408bb2f867698a193d5f22f166acb9b89e0eb027c1e1b445b3b62127
-ARG SUI_NETWORK_BINARY_SHA256=ac657ec16feafe3e1a6db93b09ae922f6e5e601cf41ea35ff9b7905781d35ab0
+ARG SUI_NETWORK_VERSION=testnet-v1.85.1
+ARG SUI_NETWORK_SHA256=c662b7c377fbfd3aa9e2b52fd726334f33432028121ce1030024c0d243cbfd7d
+ARG SUI_NETWORK_BINARY_SHA256=48ceb4f0c4b06f9f97a58ae5d1dd797b28162eb64f22671ec08dbd208219e180
 ARG NODE_MAJOR=22
 ARG NODE_VERSION=22.22.2-1nodesource1
 ARG PNPM_VERSION=11.0.8
@@ -58,7 +58,12 @@ RUN curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 --max-time 600 -o /t
     && /opt/sui-network/sui --version
 
 # Headless Chromium → /opt/chrome-headless-shell (libraries from its deb.deps)
-RUN apt-get update && apt-get install -y --no-install-recommends unzip fonts-liberation \
+# Refresh signed indexes again if the mirror changes during the download.
+RUN for attempt in 1 2 3; do \
+        if apt-get -o APT::Update::Error-Mode=any update; then break; fi; \
+        if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+        sleep 2; \
+    done && apt-get install -y --no-install-recommends unzip fonts-liberation \
     libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcups2 libdbus-1-3 libexpat1 \
     libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
     libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \

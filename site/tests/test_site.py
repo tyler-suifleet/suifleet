@@ -47,13 +47,9 @@ class SiteTest(unittest.TestCase):
         self.assertIn(acknowledgment, action)
         self.assertLess(action.index(acknowledgment), action.index('click Download credentials'))
         self.assertIn('Tick', action)
-        notice = next(s for s in step['before'] if 'acknowledge' in s)
-        self.assertIn('only copy', notice)
-        self.assertIn('recording does not show that checkbox', notice)
-        self.assertIn('Follow the written acknowledgment step', notice)
+        self.assertIn('only copy of the claim keys', action)
         guide = (self.out / 'guide/index.html').read_text()
         self.assertIn(acknowledgment, guide)
-        self.assertIn(notice, guide)
 
     def test_lesson_production_requires_reviewed_source_hashes(self):
         manifest=build.load_json(SITE/'media/guide/videos.json')

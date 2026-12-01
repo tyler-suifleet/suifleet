@@ -1,31 +1,35 @@
 # Connect applications to native IPC
 
-Use the local Unix-stream API to read component configuration, report health and exchange explicitly authorized messages. This is not AWS IPC wire or SDK compatibility.
+Use the local Unix-socket API to read component configuration, report health and exchange authorized messages. It is not wire- or SDK-compatible with AWS Greengrass IPC.
 
 ## Prerequisites
 
-Use Python 3.10+ for the supplied SDK, an installed daemon and separate platform-managed Unix identities for IPC clients. Shared daemon-user components cannot receive individual component ACLs. Provisioning users and directories is the platform's responsibility.
+- Python 3.10+ for the supplied Python SDK, or Node.js 20+ for the [Node.js SDK](CUSTOMER_NODE_SDK.md).
+- An installed SuiFleet daemon.
+- A separate Unix user for each IPC client, provisioned by your platform.
+
+Components that share the daemon user cannot get individual ACLs.
 
 ## Steps
 
-1. Choose a daemon-owned, non-group/world-writable socket parent outside component workspaces. For the shipped strict systemd unit, add a drop-in with `RuntimeDirectory=suifleet` and `RuntimeDirectoryMode=0755` under `[Service]`, then reload units during a maintenance window.
-2. Configure `[ipc]` and only the required component operations/topics. The technical reference provides the full ACL example. Use each client's real separate UID; never make the daemon UID an administrator.
-3. Check device configuration and restart through the platform service manager. Run the supplied CLI as an explicitly authorized administrator:
+1. Choose a socket directory owned by the daemon, not group- or world-writable, and outside component workspaces. With the shipped strict systemd unit, add a drop-in with `RuntimeDirectory=suifleet` and `RuntimeDirectoryMode=0755` under `[Service]`, then reload units during a maintenance window.
+2. Configure `[ipc]` with only the component operations and topics you need. The technical reference has a full ACL example. Use each client's own UID. Never make the daemon UID an administrator.
+3. Check the device configuration and restart the service through your service manager. Then run the supplied CLI as an authorized administrator:
 
 ```sh
 python3 sdk/python/suifleet_ipc.py --socket /run/suifleet/ipc.sock list
 ```
 
-4. Test a permitted request and a denied request from the component's actual OS user before deploying the application.
+4. From the component's OS user, test one allowed request and one denied request before you deploy the application.
 
 ## Expected result
 
-The kernel peer identity, configured component name and operation/topic ACL determine access. No claimed JSON name or bearer token substitutes for that identity.
+Access depends on the caller's kernel-verified identity, its configured component name and the operation/topic ACL. A name in the request or a bearer token cannot replace that identity.
 
 ## Recovery and limits
 
-Unknown callers are denied. Inspect UID/ACL and directory ownership rather than widening permissions. A preexisting socket is not automatically deleted: stop the old service, confirm no listener remains and inspect the stale path before removal. Root and daemon-owned configuration are trusted; this is not isolation from malicious code running as the daemon user.
+Unknown callers are denied. If a request fails, check the UID, ACL and directory ownership instead of widening permissions. SuiFleet does not delete an existing socket automatically: stop the old service, confirm nothing is listening, check the stale path, then remove it. Root and daemon-owned configuration are trusted. IPC does not isolate you from malicious code running as the daemon user.
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](COMPONENT_IPC.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [Component IPC](COMPONENT_IPC.md).

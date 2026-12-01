@@ -1,26 +1,27 @@
 # Understand pricing and network estimates
 
-Use the public pricing information for planning and obtain confirmed terms before purchasing.
+Use SuiFleet's pricing information to plan, then get confirmed terms before you buy.
 
 ## Prerequisites
 
-Know device count, release sizes/frequency, health/log cadence, retention and the intended network. Distinguish a proposed subscription from actual Sui/Walrus resource charges.
+- Your device count, release size and frequency, health and log cadence, retention needs and network.
+- An understanding that a subscription quote and on-chain Sui/Walrus resource charges are separate costs.
 
 ## Steps
 
-1. Review the [pricing page](https://suifleet.io/pricing/) and request a written quote for the required availability and service scope.
-2. Enter realistic workload assumptions in **Fleet settings** and **Device and storage budgets**. Compare both per-device and fleet totals.
-3. Confirm deposit amount, network and actual wallet transaction fee before approving. A settings save does not add funds or buy a subscription.
-4. Monitor actual balance, storage expiry and usage; revisit assumptions as fleet behavior changes.
+1. Review the [pricing page](https://suifleet.io/pricing/) and request a written quote for the service scope you need.
+2. Enter realistic workload assumptions in **Fleet settings** and **Device and storage budgets**. Compare per-device and fleet totals.
+3. Before you approve a deposit, check the amount, network and actual transaction fee in your wallet. Saving settings does not add funds or buy a subscription.
+4. Monitor balance, storage expiry and usage. Revisit your assumptions as your fleet changes.
 
 ## Expected result
 
-You have a planning estimate and separately confirmed order terms. Only successful on-chain execution establishes that a network deposit occurred.
+You have a planning estimate and confirmed order terms. A network deposit has happened only when its on-chain transaction succeeds.
 
 ## Recovery and limits
 
-If live prices cannot be read, retry or obtain a quote instead of assuming zero cost. Network prices and provider requirements can change. Estimates are not a guaranteed bill, fixed fee or permission to purchase services. Final provider/account setup and production acceptance remain separate.
+If live prices cannot be loaded, retry or request a quote. Do not assume zero cost. Network prices and provider requirements can change, so estimates can differ from your final bill.
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](PRICING_POLICY.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [Pricing policy](PRICING_POLICY.md).

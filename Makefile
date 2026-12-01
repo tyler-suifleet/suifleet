@@ -132,6 +132,7 @@ test-yocto-packaging:
 	$(RUN) env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_yocto_layer_export.py'
 	$(RUN) env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_yocto_series.py'
 	$(RUN) env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_yocto_core_fixes.py'
+	$(RUN) env PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_layer_sources.py'
 
 dapp-typecheck:
 	$(RUN) node scripts/test_subscription_card.cjs
@@ -262,7 +263,7 @@ toolchain-versions:
 # CI entry point (run inside the dev image): each step's output is kept under
 # ci-logs/ for failure diagnostics. No step publishes, spends gas or uses secrets.
 ci: SHELL := /bin/bash
-CI_STEPS := test-fleet-reporting test-guide-recording test-data-metering test-retention test-fleet-settings test-deploy-component-browser test-customer-fleets test-transaction-feedback test-prospects indexer-test test-testnet test-publish test-contracts test-interfaces check-interfaces test-compat test-ml test-industrial edge-test test-ota test-component test-yocto-packaging test-edge-acceptance dapp-typecheck dapp-build test-hydration
+CI_STEPS := test-fleet-reporting test-guide-recording test-data-metering test-retention test-fleet-settings test-deploy-component-browser test-customer-fleets test-transaction-feedback test-prospects indexer-test test-testnet test-publish test-contracts test-interfaces check-interfaces test-sdk-node test-compat test-ml test-industrial edge-test test-ota test-component test-yocto-packaging test-edge-acceptance dapp-typecheck dapp-build test-hydration
 ci:
 	@mkdir -p ci-logs
 	@$(MAKE) --no-print-directory toolchain-versions | tee ci-logs/toolchain-versions.txt
@@ -494,6 +495,17 @@ test-bulk-enrollment-localnet:
 		CHROME_EXECUTABLE=/opt/chrome-headless-shell/chrome-headless-shell node scripts/test_bulk_enrollment_localnet.cjs \
 		$(if $(SUIFLEET_EVIDENCE),--evidence $(SUIFLEET_EVIDENCE))'
 
+# SF-304 Ansible examples (host, needs Docker and a warm Move cache): pinned
+# ansible-core against disposable systemd hosts over SSH and a network-none
+# localnet; install/enroll/upgrade/restart, check mode and idempotence.
+.PHONY: test-ansible
+test-ansible:
+	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_ansible_*.py'
+	$(RUN) cargo build --locked --manifest-path suifleet-edge/Cargo.toml --bin suifleet --example chain_facts
+	python3 scripts/test_ansible.py --move-volume "$${SUIFLEET_MOVE_CACHE:-$(notdir $(CURDIR))_move-cache}" \
+		--dev-image "$${SUIFLEET_DEV_IMAGE:-$$(docker compose images -q dev)}" \
+		$(if $(SUIFLEET_EVIDENCE),--evidence $(SUIFLEET_EVIDENCE))
+
 # Live gate (spends testnet gas; docs/TESTNET.md): base contracts published,
 # upgraded in place to this tree, real daemon, on-chain receipts.
 # SUIFLEET_WALRUS=testnet stores recipes/artifacts in real Walrus testnet.
@@ -672,6 +684,29 @@ ifdef INSIDE_DEV_CONTAINER
 	python3 scripts/test_ipc.py
 else
 	docker run --rm --network none --user 0:0 -e PYTHONDONTWRITEBYTECODE=1 -v "$(CURDIR):/workspace" -w /workspace "$${SUIFLEET_DEV_IMAGE:-$$(docker compose images -q dev)}" python3 scripts/test_ipc.py
+endif
+
+# SF-302 TypeScript/Node component SDK: locked toolchain, strict build, offline
+# unit/interface tests and the packed tarball (SHA-256 printed for provenance).
+# The tarball is packed from a mode-normalized staging copy so checkout
+# permissions and umask do not change its SHA-256.
+SDK_NODE_PACKAGE := sdk/typescript/suifleet-component-ipc-1.0.0.tgz
+.PHONY: sdk-node test-sdk-node test-ipc-node
+sdk-node:
+	$(RUN) bash scripts/pack_sdk_node.sh
+
+test-sdk-node: sdk-node
+	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p test_ipc_interface.py
+	$(RUN) bash -c "cd sdk/typescript && node --version && node --test test/client.test.mjs"
+
+# The packed SDK and its unmodified examples against the real daemon as distinct
+# Unix peer UIDs; root only inside a disposable, network-isolated container.
+test-ipc-node: sdk-node
+	$(RUN) cargo build --locked --manifest-path suifleet-edge/Cargo.toml --bins --examples
+ifdef INSIDE_DEV_CONTAINER
+	python3 scripts/test_ipc_node.py --package $(SDK_NODE_PACKAGE)
+else
+	docker run --rm --network none --user 0:0 -e PYTHONDONTWRITEBYTECODE=1 -v "$(CURDIR):/workspace" -w /workspace "$${SUIFLEET_DEV_IMAGE:-$$(docker compose images -q dev)}" python3 scripts/test_ipc_node.py --package $(SDK_NODE_PACKAGE)
 endif
 
 # CloudWatch Logs (SF-060) with the daemon and the adapter under separate UIDs;

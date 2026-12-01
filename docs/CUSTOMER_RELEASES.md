@@ -2,10 +2,10 @@
 
 ## Prerequisites
 
-Get the version and reviewed commit for your fleet from your operator. Use the
-matching asset from the [GitHub Releases page](https://github.com/tyler-suifleet/suifleet/releases)
-when a protected release has been published, or obtain the same signed bundle
-from your operator.
+Get the approved version and its source commit from your fleet operator. Get
+the signed bundle from your operator, or download the matching asset from the
+[GitHub Releases page](https://github.com/tyler-suifleet/suifleet/releases)
+when the release is listed there.
 
 | Runtime target | Archive target | Debian package |
 |---|---|---|
@@ -20,14 +20,14 @@ ARMv6, soft-float and musl are outside these release profiles.
 1. Download `suifleet-VERSION-TARGET-release.tar.gz`. If available, compare its
    SHA-256 against `SHA256SUMS` to catch transfer errors.
 2. For a GitHub download, use a trusted GitHub CLI to verify the outer asset
-   against the release workflow, tag and reviewed source commit. Replace
-   `VERSION`, `TARGET` and `REVIEWED_COMMIT` with the operator-approved values.
+   against the release workflow, tag and source commit. Replace `VERSION`,
+   `TARGET` and `RELEASE_COMMIT` with the values your operator approved.
 
    ```sh
    gh attestation verify suifleet-VERSION-TARGET-release.tar.gz \
      --repo tyler-suifleet/suifleet \
      --signer-workflow tyler-suifleet/suifleet/.github/workflows/release.yml \
-     --source-ref refs/tags/VERSION --source-digest REVIEWED_COMMIT
+     --source-ref refs/tags/VERSION --source-digest RELEASE_COMMIT
    ```
 
 3. Extract the outer bundle as an unprivileged user into an empty staging
@@ -43,7 +43,7 @@ ARMv6, soft-float and musl are outside these release profiles.
    suifleet --verify-release /path/to/staging /etc/suifleet/release-trust.toml aarch64-unknown-linux-gnu
    ```
 
-   Substitute the correct target and confirm the manifest version and reviewed
+   Substitute your target and confirm the manifest's version and source
    commit. Use only files listed in the verified manifest. Stop on a verification
    error and obtain a corrected bundle.
 
@@ -63,6 +63,4 @@ cannot authenticate a publisher.
 
 ## Technical reference
 
-See [release engineering](RELEASES.md) for provenance and rotation.
-Follow [protected signing and publication acceptance](https://github.com/tyler-suifleet/suifleet/issues/62)
-for current release availability.
+For implementation details, including trust root rotation, see [release signing and verification](RELEASES.md).

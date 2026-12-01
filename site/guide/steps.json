@@ -37,13 +37,12 @@
         "Have funds for account fees on the network shown in the console. An organization administrator must choose the plan."
       ],
       "actions": [
-        "Open Device capacity to check how many device places are available.",
-        "Open Plans and billing, select a reviewed offer and read its device limit, term, token amount and verified payment recipient.",
-        "Approve prepayment from your connected wallet. Wait for verified confirmation before retrying.",
-        "Apply the due prepaid payment to activate capacity. This uses the existing subscription balance, with a separate network fee.",
-        "Return to Device capacity and verify the new limit."
+        "Open Plans and billing to see how many devices your plan covers and how many are in use.",
+        "Choose a plan and review its device limit, term and price.",
+        "Click Pay and approve in your wallet. A first purchase asks for two approvals: the payment, then activating your device slots.",
+        "If the page shows Activate your device slots, click Activate device slots and approve. This costs only a small network fee."
       ],
-      "result": "Your organization can manage more devices. Buying capacity does not register devices or install software.",
+      "result": "Your plan's device slots are active, and Plans and billing shows how many are in use.",
       "docs": [
         {
           "label": "Subscription pricing",
@@ -62,7 +61,7 @@
       ],
       "actions": [
         "Choose Device and storage budgets in the sidebar.",
-        "Enter Deposit (SUI) and click Deposit, then approve. If this build offers Create budget and deposit instead, enter the Initial deposit first.",
+        "Enter Deposit (SUI) and click Deposit, then approve. The first time, enter an Initial deposit and click Create budget and deposit.",
         "Later deposits use the Deposit button. Open Device balances, spending limits and withdrawals to cap or withdraw per-device funds.",
         "Optionally click Create storage budget under Storage funding to prepay Walrus storage for uploads and log archives."
       ],
@@ -109,8 +108,7 @@
       "console_label": "Enrollment",
       "summary": "Optional for larger fleets: use a list of names and serial numbers instead of entering each device address by hand. Each device gets its own enrollment credential. For your first device, use the registration step and skip this one.",
       "before": [
-        "A roster (CSV of names and serial numbers), or a single device to pair.",
-        "The current app requires you to acknowledge that downloaded credentials are the only copy. Follow the written acknowledgment step even if the recording does not show that checkbox."
+        "A roster (CSV of names and serial numbers), or a single device to pair."
       ],
       "actions": [
         "Choose Enrollment in the sidebar. Under 1. Enrollment batch policy, set a Quota and Valid for days, then click Create policy.",
@@ -163,7 +161,7 @@
         "Choose Software library in the sidebar. The first time, click Set up publishing to create your publisher catalog.",
         "Click Publish version, enter the Component name and Semantic version, and continue.",
         "For each platform choose the Operating system and Architecture, attach the Artifact and, if needed, an Install command.",
-        "Under Delivery keep Confidential and choose the Access policy for proprietary software. The recorded example chooses Public (unencrypted) and confirms that its example artifact contains nothing confidential.",
+        "Under Delivery keep Confidential and choose the Access policy for proprietary software.",
         "Click Review version, then Upload and publish version, and approve the transaction."
       ],
       "result": "Version published confirms that the software version is available in your library. You can now choose where to deploy it.",
@@ -195,7 +193,7 @@
         "Under Select targets & review select groups or individual devices. Library versions support Make this the groups’ desired version: keep it selected for continuing group convergence, or clear it for a one-shot deployment. Desired state supports groups only; clear individual devices before using it. Review the target count and click Deploy.",
         "Approve the transaction, then open View deployments to follow each device's signed result."
       ],
-      "result": "Deployment created confirms the request. Wait for device-signed results under Deployments. Applied records installer completion; check application health separately. A first-device pilot can target its individual device with desired state cleared; groups are optional.",
+      "result": "Deployment created confirms the request. Wait for device-signed results under Deployments. Applied records installer completion; check application health separately. For a single device, select it directly; groups are optional.",
       "docs": [
         {
           "label": "Desired state",

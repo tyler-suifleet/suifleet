@@ -11,19 +11,9 @@ HOMEPAGE = "https://github.com/tyler-suifleet/suifleet"
 LICENSE = "Apache-2.0 & BSD-3-Clause & CC0-1.0 & MIT & Unicode-3.0"
 LIC_FILES_CHKSUM = "file://THIRD_PARTY_LICENSES.txt;md5=58ddbd6c47a43049d41c1e1c60972c43"
 
-# Produced outside BitBake from the daemon source at SUIFLEET_CODEC_SOURCE_REV
-# with its frozen pnpm lockfile by scripts/package_walrus_codec.py; see
-# docs/YOCTO_PACKAGING.md. Every file is pinned below and verified before
-# install, so a missing, stale or modified artifact stops the build.
-SUIFLEET_WALRUS_CODEC_DIR ??= "${TOPDIR}/suifleet-walrus-codec/${SUIFLEET_CODEC_SOURCE_REV}"
-FILESEXTRAPATHS:prepend := "${SUIFLEET_WALRUS_CODEC_DIR}:"
-SRC_URI = " \
-    file://walrus-device-codec.cjs;subdir=codec \
-    file://walrus_wasm_bg.wasm;subdir=codec \
-    file://manifest.json;subdir=codec \
-    file://THIRD_PARTY_LICENSES.txt;subdir=codec \
-    file://provenance.json;subdir=codec \
-"
+# Generated with the pinned daemon source and frozen pnpm lockfile.
+SRC_URI = "https://raw.githubusercontent.com/tyler-suifleet/meta-suifleet/b86509a1768aed3025ef68562735e70d1f1fa5ae/suifleet-walrus-codec-${SUIFLEET_CODEC_SOURCE_REV}.tar.gz;subdir=codec"
+SRC_URI[sha256sum] = "fae67d9cd6a6c501b4afa62c06d8ac7b85d395a7cadbc771d96ee063966bbd9b"
 SUIFLEET_UNPACKDIR = "${@d.getVar('UNPACKDIR') or d.getVar('WORKDIR')}"
 S = "${SUIFLEET_UNPACKDIR}/codec"
 
@@ -69,6 +59,41 @@ do_install() {
     for f in walrus-device-codec.cjs walrus_wasm_bg.wasm manifest.json THIRD_PARTY_LICENSES.txt provenance.json; do
         install -m 0644 ${S}/$f ${D}${SUIFLEET_CODEC_DIR}/$f
     done
+}
+
+# Optional archive runtime: an absent codec input or unsupported target must
+# not break parsing for the core client or anything else in the build. Skip
+# this recipe with the reason instead, so only an explicit request for it
+# (IMAGE_INSTALL, RDEPENDS or bitbake suifleet-walrus-codec) fails, and fails
+# with that reason. Remote inputs stay authoritative through the fetcher's
+# sha256sum and do_verify_codec; there is no fallback to another source,
+# architecture or C library.
+python () {
+    if d.getVar('HOST_ARCH') != 'aarch64':
+        raise bb.parse.SkipRecipe('the Walrus codec runs only on the Linux AArch64 glibc suifleet-node runtime; %s is unsupported' % d.getVar('HOST_SYS'))
+    if d.getVar('TCLIBC') != 'glibc':
+        raise bb.parse.SkipRecipe('the Walrus codec runs only on the glibc suifleet-node runtime; TCLIBC=%s is unsupported' % d.getVar('TCLIBC'))
+    import os
+    local = [entry for entry in (d.getVar('SRC_URI') or '').split() if entry.startswith('file://')]
+    # Resolve local inputs exactly as the local fetcher will: its URL decoding,
+    # absolute paths, FILESPATH search and (BitBake 2.0) the DL_DIR fallback.
+    # Record every candidate as a parse dependency, absent ones included
+    # (mtime 0). BitBake caches a skipped recipe with only these __depends, so
+    # without them a cached skip would survive after the files are staged.
+    missing = []
+    if local:
+        fetcher = bb.fetch2.Fetch(local, d, cache=False, localonly=True)
+        for entry in local:
+            ud = fetcher.ud[entry]
+            # Renamed from localpaths after BitBake 2.0.
+            search = getattr(ud.method, 'localfile_searchpaths', None) or ud.method.localpaths
+            searched = search(ud, d)
+            for path in searched:
+                bb.parse.mark_dependency(d, path)
+            if not searched or not os.path.exists(searched[-1]):
+                missing.append(entry[len('file://'):].split(';')[0])
+    if missing:
+        raise bb.parse.SkipRecipe('optional Walrus codec inputs not found: %s. Build them with scripts/package_walrus_codec.py at SUIFLEET_CODEC_SOURCE_REV (docs/YOCTO_PACKAGING.md) or leave suifleet-walrus-codec out of the image' % ', '.join(missing))
 }
 
 # The bundle needs exactly this Node release; the WASM loads from the bundle's directory.

@@ -13,6 +13,7 @@ import random
 from pathlib import Path
 import sqlite3
 import sys
+import tarfile
 import subprocess
 import time
 import tempfile
@@ -27,6 +28,50 @@ CI_HANDOFF = ('Do NOT wait for, watch or poll hosted CI (no sleep/watch loops, m
               'dispatches CI repair if a check fails.')
 FAMILIES = {'Codex', 'Claude'}
 LANES = ('source', 'completion', 'ci', 'integration')
+
+
+LAYER_REPOSITORY = 'tyler-suifleet/meta-suifleet'
+LAYER_REPOSITORY_ID = 1470691778
+LAYER_PROJECT = 'meta-suifleet-publication'
+LAYER_SERIES = ('kirkstone', 'scarthgap', 'wrynose')
+LAYER_REFS = ('main', *LAYER_SERIES)
+LAYER_WORKFLOW = '.github/workflows/layer.yml'
+LAYER_WORKFLOW_BLOB = 'fca7261c7a90b65c2fa0d71cc7850b0bf381ce75'
+CORE_REPOSITORY = 'tyler-suifleet/suifleet'
+TYLER_IDENTITY = 'Tyler Bush', 'tyler.jonathan.bush@gmail.com'
+
+
+def layer_project(project):
+    return (project.get('id') == LAYER_PROJECT or 'layer_publication' in project
+            or project.get('repository', '').casefold() == LAYER_REPOSITORY)
+
+
+def validate_layer_config(config):
+    routes = [project for project in config['projects'] if layer_project(project)]
+    if len(routes) > 1:
+        raise ValueError('standalone publication requires one coordinator route')
+    for project in routes:
+        route = project.get('layer_publication')
+        if (project.get('id') != LAYER_PROJECT or project.get('repository') != LAYER_REPOSITORY
+                or not isinstance(route, dict) or project.get('integration_batch', {}).get('enabled')
+                or project.get('local_infrastructure', {}).get('enabled')
+                or project.get('testnet_authorization') or project.get('shared_acceptance_repair')
+                or not project.get('review_github_account')
+                or project['review_github_account'].casefold() == project['github_account'].casefold()):
+            raise ValueError('standalone publication requires the dedicated independent review route')
+        if (not re.fullmatch(r'SF-[0-9]+', route.get('core_ticket', ''))
+                or not re.fullmatch(r'[0-9a-f]{40}', route.get('core_revision', ''))
+                or not route.get('core_root') or not route.get('token_file')
+                or not route.get('pr_author')
+                or route['pr_author'].casefold() == project['review_github_account'].casefold()
+                or any(type(route.get(k)) is not int or route[k] <= 0 for k in ('core_pr', 'app_id'))
+                or not isinstance(route.get('pulls'), dict) or not route['pulls']
+                or any(ref not in LAYER_REFS or type(number) is not int or number <= 0
+                       for ref, number in route['pulls'].items())
+                or len(set(route['pulls'].values())) != len(route['pulls'])):
+            raise ValueError('standalone publication requires pinned core ownership, app and PRs')
+    if any(slot.get('project') == LAYER_PROJECT for slot in config.get('implementation_slots', [])):
+        raise ValueError('standalone implementation dispatch is disabled')
 
 
 def shared_github_snapshot(args, env, invoke):
@@ -174,6 +219,8 @@ def check_evidence(pr):
 
 
 def checks_blocker(pr):
+    if '_layer_publication' in pr and not pr['_layer_publication']['series_run']:
+        return 'exact standalone series CI is missing or unsuccessful'
     if pr.get('_review_mode') == 'included':
         evidence = pr.get('_included_evidence') or {}
         if (evidence.get('source') != pr.get('headRefOid')
@@ -243,6 +290,15 @@ def annotate_optional_skips(pr, repository, read, immutable_read):
                 and pr.get('_included_evidence', {}).get('head') == pr.get('baseRefOid'))
     source_base = pr['_included_source']['comparison'] if included else pr['baseRefOid']
     source_ref = pr['_included_source']['base_ref'] if included else 'main'
+    # Snapshot-local only: shared metadata is fetched once per run. No mutable
+    # authorization evidence survives this call, and proofs remain staged until
+    # each run is freshly rechecked after all its job evidence has been read.
+    snapshots, pending = {}, {}
+    def snapshot_read(path):
+        if path not in snapshots:
+            snapshots[path] = read(path)
+        return snapshots[path]
+
     for check in pr.get('statusCheckRollup', []):
         check.pop('_optional_skip', None)
         if (check.get('__typename') != 'CheckRun' or check.get('status') != 'COMPLETED'
@@ -272,7 +328,7 @@ def annotate_optional_skips(pr, repository, read, immutable_read):
                         or scope[0].get('sha') != OPTIONAL_CONTENT_SCOPE_BLOB):
                     continue
             path = f'{prefix}/actions/runs/{run_id}'
-            run = read(path)
+            run = snapshot_read(path)
             attempt = run['run_attempt']
             if (run['id'] != run_id or run['head_sha'] != pr['headRefOid']
                     or run['head_repository']['full_name'] != repository
@@ -283,14 +339,14 @@ def annotate_optional_skips(pr, repository, read, immutable_read):
                                and p['base']['sha'] == source_base and p['base']['ref'] == source_ref
                                for p in run['pull_requests'])):
                 continue
-            jobs = read(f'{path}/attempts/{attempt}/jobs?per_page=100')
+            jobs = snapshot_read(f'{path}/attempts/{attempt}/jobs?per_page=100')
             matches = [j for j in jobs['jobs'] if j['id'] == job_id]
             if (jobs['total_count'] != len(jobs['jobs']) or jobs['total_count'] > 100 or len(matches) != 1
                     or not any(j['name'] == prerequisite and j['status'] == 'completed' and j['conclusion'] == 'success'
                                for j in jobs['jobs'])):
                 continue
             job = matches[0]
-            verified = read(f'{prefix}/check-runs/{job_id}')
+            verified = snapshot_read(f'{prefix}/check-runs/{job_id}')
             if (job['run_id'] != run_id or job['head_sha'] != pr['headRefOid']
                     or job['name'] != check['name'] or job['status'] != 'completed' or job['conclusion'] != 'skipped'
                     or verified['id'] != job_id or verified['head_sha'] != pr['headRefOid']
@@ -298,16 +354,24 @@ def annotate_optional_skips(pr, repository, read, immutable_read):
                     or verified['name'] != check['name'] or verified['status'] != 'completed'
                     or verified['conclusion'] != 'skipped' or verified['details_url'] != check['detailsUrl']):
                 continue
-            fresh = read(path)
-            if fresh != run:
-                continue
-            check['_optional_skip'] = dict(head=pr['headRefOid'], base=pr['baseRefOid'], url=check['detailsUrl'],
+            proof = dict(head=pr['headRefOid'], base=pr['baseRefOid'], url=check['detailsUrl'],
                                            workflow_blob=blobs[0]['sha'], run=run_id, job=job_id, attempt=attempt)
             if content:
-                check['_optional_skip']['scope_blob'] = OPTIONAL_CONTENT_SCOPE_BLOB
+                proof['scope_blob'] = OPTIONAL_CONTENT_SCOPE_BLOB
+            pending.setdefault(path, []).append((check, proof))
         except Exception:
             # Unknown/unavailable evidence stays blocking; do not leak API errors.
             continue
+    for path, proofs in pending.items():
+        try:
+            # Deliberately bypass snapshot_read: a rerun or changed/unavailable
+            # final response invalidates every staged proof from this run.
+            if read(path) != snapshots[path]:
+                continue
+        except Exception:
+            continue
+        for check, proof in proofs:
+            check['_optional_skip'] = proof
     return pr
 
 
@@ -637,6 +701,12 @@ def ci_responsibility(pr, owner, failures, blocker=None):
     return f"{owner.get('agent')} owner is {owner['status']}: explicit recovery required"
 
 
+def matches_repair_claim(pr, owner):
+    expected = (pr.get('_batch_review_failure') or {}).get('owner')
+    return expected is None or (
+        all(owner.get(key) == expected[key] for key in ('key', 'agent', 'model', 'session', 'branch'))
+        and hashlib.sha256((owner.get('token') or '').encode()).hexdigest() == expected['claim_hash'])
+
 def source_feedback(pr):
     """Source/acceptance discussion identity, independent of CI and advancing main.
 
@@ -664,11 +734,24 @@ def feedback(pr):
                for r in pr['reviews'] if pr.get('_receipts',{}).get(r['id']) != publication_hash(r)]
     payload = [pr['headRefOid'], pr.get('baseRefOid'), comments, reviews, pr['threads'], pr.get('_acceptance_policy',{}),
                check_evidence(pr) if checks_blocker(pr) is None else ['source-review-awaiting-checks']]
+    if pr.get('_layer_publication'):
+        payload.append(pr['_layer_publication'])
     if pr.get('_included_source'):
         payload.append([pr['_included_source'], pr.get('body', ''), pr.get('_included_evidence')])
     if pr.get('_integration_batch'):
         payload.append([pr['_integration_batch']['manifest_digest'], pr.get('body', '')])
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def job_feedback(pr, kind):
+    if kind == 'fix':
+        if pr.get('_ci_repair'):
+            return repair_feedback(pr)
+        if pr.get('_batch_failure') and not (pr.get('_batch_conflict') or pr.get('_batch_review_failure')):
+            # A handoff comment leaves the pinned candidate and failed checks unchanged.
+            incident = ['batch-check-repair', pr['headRefOid'], pr['baseRefOid'], pr['_batch_failure']]
+            return hashlib.sha256(json.dumps(incident, sort_keys=True).encode()).hexdigest()
+    return feedback(pr)
 
 
 def gate(pr, owner, review, *, included=False):
@@ -853,7 +936,12 @@ class Store:
             'SELECT * FROM ci_repairs WHERE project=? AND pr=? AND head=? AND base=? ORDER BY created DESC',
             (project, pr['number'], pr['headRefOid'], pr['baseRefOid'])).fetchall()
         evidence = repair_feedback(pr)
-        if any(row['evidence'] == evidence for row in rows):
+        for row in rows:
+            if row['evidence'] != evidence:
+                continue
+            job = self.db.execute('SELECT * FROM jobs WHERE id=?', (row['job'],)).fetchone()
+            if job and self.unstarted_ci_repair(job):
+                return None
             return 'CI failure already reserved; inspect existing repair receipt (no automatic replay)'
         for key in ['*', *ci_check_keys(pr)]:
             budget = self.db.execute('SELECT attempts,retry_after FROM ci_check_budget '
@@ -880,6 +968,25 @@ class Store:
                        ('pid', 'started', 'launch_intent', 'retry_after', 'result',
                         'comment_id', 'review_id')) or row['publication_done']):
             return False
+        return Store.empty_launch_directory(row)
+
+    @staticmethod
+    def unstarted_ci_repair(row):
+        # Older runtimes persisted the shared transport's sanitized gh error.
+        # No launch intent means ownership was never transitioned.
+        return (row['kind'] == 'fix' and row['status'] == 'failed'
+                and row['attempts'] == 0 and row['retry_after'] is not None
+                and row['retry_after'] <= time.time()
+                and row['error'] in ('GitHub rate limited',
+                                     "Command '['gh']' returned non-zero exit status 1.")
+                and not row['publication_done']
+                and all(row[key] is None for key in
+                        ('pid', 'started', 'launch_intent', 'repair_claim', 'result',
+                         'comment_id', 'review_id'))
+                and Store.empty_launch_directory(row))
+
+    @staticmethod
+    def empty_launch_directory(row):
         path = Path(row['directory'])
         try:
             return not path.is_symlink() and path.is_dir() and next(path.iterdir(), None) is None
@@ -897,11 +1004,14 @@ class Store:
             if active or count >= limit or quarantine_count >= 3 or (pause and pause[0] > time.time()):
                 self.db.execute('COMMIT'); return None
             ci_repair = kind == 'fix' and bool(pr.get('_ci_repair'))
-            fingerprint = repair_feedback(pr) if ci_repair else feedback(pr)
+            fingerprint = job_feedback(pr, kind)
             if ci_repair and self.ci_repair_blocker(project, pr):
                 self.db.execute('COMMIT'); return None
             previous = self.db.execute("SELECT * FROM jobs WHERE project=? AND pr=? AND kind=? AND head=? AND feedback=?",(project,pr['number'],kind,pr['headRefOid'],fingerprint)).fetchone()
-            if previous and self.never_started_review(previous, family, directory):
+            retry_ci_repair = (ci_repair and previous and previous['family'] == family
+                               and previous['directory'] == str(directory)
+                               and self.unstarted_ci_repair(previous))
+            if retry_ci_repair or (previous and self.never_started_review(previous, family, directory)):
                 self.db.execute("UPDATE jobs SET status='reserved',created=?,attempts=attempts+1 WHERE id=?",
                                 (time.time(), previous['id']))
                 self.db.execute('COMMIT'); return previous['id']
@@ -948,6 +1058,14 @@ def normalize_result(result):
     if result.get('acceptance_ready') is True and (result.get('source_complete') is not True or result['verdict'] == 'changes_requested'):
         raise ValueError('acceptance readiness requires complete defect-free source review')
     return result
+
+
+def review_result_body(row, result):
+    body = (f"{MARKER}\n{row['family']}/{result['model']} independent review of `{row['head']}`: "
+            f"**{result['verdict']}**.\n\n{result['evidence']}")
+    if 'affected_source_prs' in result:
+        body += '\n\nAffected source PR IDs: `' + json.dumps(result['affected_source_prs']) + '`'
+    return body
 
 
 def source_only_result(result):
@@ -1362,10 +1480,226 @@ class HostedRunnerRecovery:
             return dict(state='retry_submitted', run=run_id, job=job_id, attempt=used + 1)
 
 
+class LayerPublication:
+    """Promote the exact reviewed export through the sole coordinator lane."""
+
+    def __init__(self, coordinator, project):
+        self.coordinator, self.project = coordinator, project
+        self.route = project['layer_publication']
+        self.repo = f'repos/{LAYER_REPOSITORY}'
+
+    def read(self, path):
+        return json.loads(self.coordinator.gh(self.project, ['api', path]))
+
+    def identity(self):
+        root = Path(self.project['root']).resolve(strict=True)
+        top = run(['git', 'rev-parse', '--show-toplevel'], cwd=root).strip()
+        common = run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=root).strip()
+        if Path(top) != root or Path(common) != root / '.git':
+            raise RuntimeError('standalone checkout must be the canonical clone')
+        url = f'https://github.com/{LAYER_REPOSITORY}.git'
+        for options in ([], ['--push']):
+            if run(['git', 'remote', 'get-url', '--all', *options, 'origin'], cwd=root).splitlines() != [url]:
+                raise RuntimeError('standalone origin identity changed')
+        repo = self.read(self.repo)
+        if (repo['id'], repo['full_name'], repo['default_branch'], repo['private'], repo['archived']) != (
+                LAYER_REPOSITORY_ID, LAYER_REPOSITORY, 'main', False, False):
+            raise RuntimeError('standalone GitHub repository identity changed')
+
+    def protections(self):
+        for ref in LAYER_REFS:
+            rules = self.read(f'{self.repo}/rules/branches/{ref}')
+            updates = [r for r in rules if r['type'] == 'update' and r['ruleset_source_type'] == 'Repository']
+            if len(updates) != 1:
+                raise RuntimeError(f'{ref} lacks a dedicated active update restriction')
+            ruleset = self.read(f"{self.repo}/rulesets/{int(updates[0]['ruleset_id'])}")
+            guard_ids = {r['ruleset_id'] for r in rules
+                         if r['type'] in ('creation', 'deletion', 'non_fast_forward')}
+            guard_ids = {i for i in guard_ids if self.read(f'{self.repo}/rulesets/{int(i)}')['bypass_actors'] == []}
+            guards = {r['type'] for r in rules if r['ruleset_id'] in guard_ids}
+            if (ruleset['enforcement'] != 'active' or ruleset['target'] != 'branch'
+                    or ruleset['bypass_actors'] != [
+                        dict(actor_id=self.route['app_id'], actor_type='Integration', bypass_mode='always')]
+                    or updates[0].get('parameters', {}).get('update_allows_fetch_and_merge') is not False
+                    or not {'creation', 'deletion', 'non_fast_forward'} <= guards):
+                raise RuntimeError(f'{ref} is not protected for sole coordinator publication')
+
+    def core_owner(self):
+        route = self.route
+        registry = json.loads(run(['ticket', 'projects']))
+        if any(row['project_id'] == LAYER_PROJECT or
+               row['repository'].casefold() == LAYER_REPOSITORY for row in registry):
+            raise RuntimeError('standalone publication namespace collides with a ticket project')
+        core_root = str(Path(route['core_root']).resolve(strict=True))
+        if not any(row['project_id'] == 'suifleet' and row['repository'] == CORE_REPOSITORY
+                   and row['root'] == core_root for row in registry):
+            raise RuntimeError('core canonical ticket repository is unverified')
+        owner = json.loads(run(['ticket', '--project', 'suifleet', 'show', route['core_ticket']]))
+        issue = owner.get('remote', {}).get('url', '')
+        if (owner.get('key') != route['core_ticket'] or owner.get('project') != 'suifleet'
+                or owner.get('canonical_root') != core_root or owner.get('status') != 'done'
+                or owner.get('publish_pending') is not False or owner.get('expired') is not False
+                or owner.get('agent') not in FAMILIES
+                or not re.fullmatch(r'https://github.com/' + CORE_REPOSITORY + r'/issues/[1-9][0-9]*', issue)):
+            raise RuntimeError('reviewed core export ownership is unverified')
+        source = self.read(f"repos/{CORE_REPOSITORY}/pulls/{route['core_pr']}")
+        closing = r'(?im)^\s*closes\s+(?:' + re.escape(issue) + r'|#' + issue.rsplit('/', 1)[1] + r')(?=[.\s]|$)'
+        if (source['merged'] is not True or source['base']['ref'] != 'main'
+                or source['base']['repo']['full_name'] != CORE_REPOSITORY
+                or source['head']['repo']['full_name'] != CORE_REPOSITORY
+                or source['head']['ref'] != owner['branch'] or source['merge_commit_sha'] != route['core_revision']
+                or not re.search(closing, source['body'] or '')):
+            raise RuntimeError('core revision lacks the pinned merged export PR')
+        # Adapt the completed claim for the review gate without mutating it.
+        return {**owner, 'status': 'review', 'spec': {
+            'description': 'Verify the exact standalone export of the merged core PR.',
+            'acceptance': ['Independent export review and exact-head validation of every supported series.'],
+        }}
+
+    def export_entries(self):
+        revision, root = self.route['core_revision'], self.route['core_root']
+        env = {**os.environ, 'GIT_NO_REPLACE_OBJECTS': '1'}
+        exporter = run(['git', 'show', revision + ':scripts/export_yocto_layer.py'], cwd=root, env=env)
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'layer.tar.gz'
+            script = Path(directory) / 'export_yocto_layer.py'
+            script.write_text(exporter)
+            run([sys.executable, str(script), '--repo', root, '--revision', revision,
+                 '--output', str(archive)], cwd=root, env=env)
+            with tarfile.open(archive) as stream:
+                entries = {}
+                for member in stream:
+                    data = stream.extractfile(member).read()
+                    blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+                    entries[member.name.removeprefix('meta-suifleet/')] = (f'100{member.mode:o}', 'blob', blob)
+                return entries
+
+    def candidate(self, ref, number, entries):
+        pr = self.coordinator.pr(self.project, number)
+        source = self.read(f'{self.repo}/pulls/{number}')
+        head, base, branch = pr['headRefOid'], pr['baseRefOid'], pr['headRefName']
+        if (not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (head, base))
+                or pr['baseRefName'] != ref or pr['isCrossRepository'] is not False
+                or source['user']['login'] != self.route['pr_author']
+                or source['head']['repo']['id'] != LAYER_REPOSITORY_ID
+                or source['base']['repo']['id'] != LAYER_REPOSITORY_ID
+                or source['head']['sha'] != head or source['head']['ref'] != branch
+                or source['base']['ref'] != ref
+                or not re.fullmatch(r'publication/[a-z0-9][a-z0-9-]*', branch)):
+            raise RuntimeError('standalone publication PR identity changed')
+        commit = self.coordinator.immutable_read(self.project, f'{self.repo}/git/commits/{head}')
+        if ([parent['sha'] for parent in commit['parents']] != [base]
+                or any((commit[k]['name'], commit[k]['email']) != TYLER_IDENTITY for k in ('author', 'committer'))
+                or 'co-authored-by:' in commit['message'].lower()):
+            raise RuntimeError('publication requires one user-authored commit on the exact current base')
+        tree = self.coordinator.immutable_read(self.project, f'{self.repo}/git/trees/{head}?recursive=1')
+        actual = {item['path']: (item['mode'], item['type'], item['sha'])
+                  for item in tree['tree'] if item['type'] != 'tree'}
+        if (tree['truncated'] or actual != entries
+                or actual.get(LAYER_WORKFLOW) != ('100644', 'blob', LAYER_WORKFLOW_BLOB)):
+            raise RuntimeError('standalone candidate differs from the reviewed core export')
+        pr['_layer_publication'] = {
+            'core_revision': self.route['core_revision'], 'core_ticket': self.route['core_ticket'],
+            'core_pr': self.route['core_pr'], 'app_id': self.route['app_id'], 'ref': ref,
+            'series_run': self.series_run(pr),
+        }
+        return pr
+
+    def series_run(self, pr):
+        head = pr['headRefOid']
+        runs = self.read(f'{self.repo}/actions/runs?event=pull_request&head_sha={head}&per_page=100')
+        if runs['total_count'] > 100:
+            raise RuntimeError('standalone workflow run inventory is incomplete')
+        matches = [r for r in runs['workflow_runs'] if r['path'].partition('@')[0] == LAYER_WORKFLOW
+                   and r['event'] == 'pull_request' and r['head_sha'] == head
+                   and r['head_repository']['id'] == LAYER_REPOSITORY_ID
+                   and any(p['number'] == pr['number'] and p['base']['ref'] == pr['baseRefName']
+                           and p['base']['sha'] == pr['baseRefOid'] and p['head']['sha'] == head
+                           for p in r['pull_requests'])]
+        if not matches:
+            return None
+        latest = max(matches, key=lambda r: r['id'])
+        if (latest['status'], latest['conclusion']) != ('completed', 'success'):
+            return None
+        attempt = self.read(f"{self.repo}/actions/runs/{latest['id']}/attempts/{latest['run_attempt']}/jobs?per_page=100")
+        names = [job['name'] for job in attempt['jobs'] if job['run_id'] == latest['id']
+                 and job['head_sha'] == head and (job['status'], job['conclusion']) == ('completed', 'success')]
+        if attempt['total_count'] != len(LAYER_SERIES) or sorted(names) != [f'Layer and packages ({s})' for s in LAYER_SERIES]:
+            return None
+        return {'id': latest['id'], 'attempt': latest['run_attempt']}
+
+    def publish(self, pr):
+        # The credential is private and only the app may bypass the update rule.
+        import stat
+
+        descriptor = os.open(self.route['token_file'], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor) as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise RuntimeError('standalone publication credential file must be private')
+            token = stream.read(1024).strip()
+        if not re.fullmatch(r'ghs_[A-Za-z0-9_]+', token):
+            raise RuntimeError('standalone publication requires an installation token')
+        ref = 'refs/heads/' + pr['baseRefName']
+        head, base = pr['headRefOid'], pr['baseRefOid']
+        root = self.project['root']
+        pull_ref = f"refs/pull/{pr['number']}/head"
+        if run(['git', 'ls-remote', 'origin', pull_ref], cwd=root).strip() != f'{head}\t{pull_ref}':
+            raise RuntimeError('publication PR head moved before push')
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_TRACE', 'GIT_CURL_VERBOSE'))}
+        env.update(LAYER_APP_TOKEN=token, GIT_TERMINAL_PROMPT='0')
+        helper = '!f() { test "$1" != get || printf "username=x-access-token\npassword=%s\n" "$LAYER_APP_TOKEN"; }; f'
+        # The lease enforces the exact reviewed parent, even on a reset to an
+        # older ancestor. The update itself is strictly a fast-forward.
+        run(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'http.followRedirects=false',
+             '-c', 'credential.helper=', '-c', 'credential.helper=' + helper,
+             'push', f'--force-with-lease={ref}:{base}', 'origin', f'{head}:{ref}'], cwd=root, env=env, timeout=60)
+        print(json.dumps(dict(project=LAYER_PROJECT, pr=pr['number'], published_ref=ref,
+                              head=head, series_run=pr['_layer_publication']['series_run'])), flush=True)
+
+    def tick(self, execute):
+        self.identity()
+        self.protections()
+        owner = self.core_owner()
+        entries = self.export_entries()
+        if execute:
+            self.coordinator.collect(self.project, [])
+        for ref, number in self.route['pulls'].items():
+            try:
+                if self.read(f'{self.repo}/pulls/{number}')['state'] != 'open':
+                    continue
+                if self.advance(ref, number, owner, entries, execute):
+                    return
+            except (RuntimeError, subprocess.SubprocessError, OSError, KeyError, TypeError, ValueError) as error:
+                print(f'{LAYER_PROJECT} PR#{number}: deferred ({type(error).__name__})', flush=True)
+                if not execute:
+                    raise
+
+    def advance(self, ref, number, owner, entries, execute):
+        pr = self.candidate(ref, number, entries)
+        review = self.coordinator.store.review(self.project['id'], number)
+        blocker = gate(pr, owner, review)
+        print(json.dumps(dict(project=LAYER_PROJECT, pr=number, merge_blocker=blocker)), flush=True)
+        if not execute or pr['state'] != 'OPEN' or pr['isDraft'] or pr['mergeable'] != 'MERGEABLE' or checks_blocker(pr):
+            return False
+        if blocker is None:
+            self.identity()
+            self.protections()
+            fresh_owner = self.core_owner()
+            fresh = self.candidate(ref, number, entries)
+            if gate(fresh, fresh_owner, review) is None:
+                self.publish(fresh)
+                return True
+        elif not review or review['feedback'] != feedback(pr):
+            self.coordinator.launch(self.project, pr, owner, 'review')
+        return False
+
+
 class Coordinator:
     def __init__(self, config, state):
         if set(config['workers']) != FAMILIES or any(not isinstance(c,list) or not c or not all(isinstance(v,str) for v in c) for c in config['workers'].values()):
             raise ValueError('workers must be argv lists for Codex and Claude')
+        validate_layer_config(config)
         self.config, self.state = config, state
         for project in config['projects']:
             network_authorization(project)
@@ -1785,7 +2119,7 @@ class Coordinator:
             return
         family = ('Claude' if owner['agent'] == 'Codex' else 'Codex') if kind == 'review' else owner['agent']
         if not self.authentication_ready(family):return
-        fingerprint = repair_feedback(pr) if kind == 'fix' and pr.get('_ci_repair') else feedback(pr)
+        fingerprint = job_feedback(pr, kind)
         directory = self.state / project['id'] / f"pr-{pr['number']}-{kind}-{pr['headRefOid'][:12]}-{fingerprint[:12]}"
         if recovery is not None:
             directory = Path(recovery['directory'])
@@ -1812,6 +2146,8 @@ class Coordinator:
                 run(['git', 'worktree', 'add', '--detach', str(worktree), actual], cwd=project['root'])
             else:
                 current = json.loads(self.ticket(project, 'show', owner['key']))
+                if not matches_repair_claim(pr, current):
+                    raise RuntimeError('integration review repair claim changed')
                 intent = {'claim': hashlib.sha256(owner['token'].encode()).hexdigest(),
                           'key': owner['key'], 'branch': owner['branch'],
                           'worktree': owner['worktree'], 'head': pr['headRefOid']}
@@ -1867,8 +2203,12 @@ class Coordinator:
             prompt = self.prompt(project, pr, owner, kind, family, directory, result_path)
             command = self.config['workers'][family]
             # argv configuration, never shell interpolation of PR text.
-            token = run(['gh','auth','token','--hostname','github.com','--user',project['github_account']]).strip()
-            env = {**os.environ, 'PR_COORDINATOR_ACTIVE':'1','GH_TOKEN':token}
+            env = {**os.environ, 'PR_COORDINATOR_ACTIVE': '1'}
+            if layer_project(project):
+                for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'LAYER_APP_TOKEN'):
+                    env.pop(name, None)
+            else:
+                env['GH_TOKEN'] = run(['gh','auth','token','--hostname','github.com','--user',project['github_account']]).strip()
             if kind == 'fix': env['PR_COORDINATOR_CLAIM_TOKEN'] = owner['token']
             (directory/'command.json').write_text(json.dumps(command))
             (directory/'prompt.txt').write_text(prompt)
@@ -1886,7 +2226,9 @@ class Coordinator:
         except BaseException as error:
             pending = self.store.db.execute('SELECT launch_intent FROM jobs WHERE id=?',(job,)).fetchone()[0]
             status = 'retry' if kind == 'review' else ('reserved' if pending else ('orphaned' if spawning else 'failed'))
-            self.store.db.execute("UPDATE jobs SET status=?,error=?,retry_after=? WHERE id=?", (status,str(error),time.time()+300,job))
+            diagnostic = publication_failure(error) if rate_limit_error(error) else str(error)
+            self.store.db.execute("UPDATE jobs SET status=?,error=?,retry_after=? WHERE id=?",
+                                  (status, diagnostic, time.time()+300, job))
             raise
 
     def prompt(self, project, pr, owner, kind, family, directory, result_path):
@@ -1907,6 +2249,16 @@ Do not edit the coordinator database or forge another model's review. Only this 
             common += '\nINCLUDED SOURCE RECONCILIATION: the exact source is already in the pinned main base. This is full independent acceptance, not a source-only receipt. Verify the original source identity in _included_source, the actual contribution and current-main inclusion, required real CI/security/testnet and all software acceptance. Missing evidence requires blocked/acceptance_complete=false with a precise next action. Do not edit branches, merge, close PRs or invent merged provenance.\n'
         if kind == 'review' and pr.get('_integration_batch'):
             common += '\nINTEGRATION BATCH: this is a coordinator-owned integration PR, not an implementation claim. Do not create tickets or edit source branches. Validate the immutable batch manifest in the snapshot, every member source receipt, compatibility of the actual combined diff and all member acceptance requirements. Require current candidate/base CI, protected testnet and feature evidence before approval. Approval binds the batch manifest digest as well as this exact candidate commit.\n'
+            common += ('For changes_requested, include affected_source_prs as a JSON array of distinct positive '
+                       'integer source PR numbers from the snapshot manifest. Include every member that needs '
+                       'a source repair and explain the evidence for each in your findings. If attribution cannot '
+                       'be established, omit the array and explain the uncertainty.\n')
+            requests = self.batches.attribution_requests(project, pr)
+            if requests:
+                common += ('Earlier combined findings lacked verified attribution. Read the cited published candidate '
+                           'reviews, try to reproduce the findings in this smaller candidate, and attribute only '
+                           'independently verified defects in this manifest. Record the reproduction outcome. '
+                           + json.dumps(requests) + '\n')
         if kind == 'review' and pr.get('_review_mode') == 'source':
             return common + '\nBATCH SOURCE REVIEW: independently review this immutable source head and all existing feedback now. Do not wait for CI or rebase the branch. Return typed booleans source_complete and acceptance_ready in result.json, plus the normal fields. source_complete=true only if all source/security/compatibility findings are resolved. acceptance_ready=true only if every remaining requirement is automated CI/testnet evidence that the combined candidate will verify, or is explicitly deferred by the trusted acceptance policy; unresolved manual/external/product requirements keep it false. This is NOT merge approval: return blocked, acceptance_complete=false when source-ready, or changes_requested for actionable defects. The integration reviewer will assess the actual combined code and final evidence. If the snapshot has a classified funding-only testnet failure, disclose the missing funded acceptance in your evidence; it remains required on the exact combined candidate and grants no merge approval or wallet mutation. Never infer readiness from earlier review prose.\n'
         if kind == 'review':
@@ -2300,6 +2652,15 @@ The service renewed/resumed this reserved Review claim; assert before edits and 
                 if row['kind'] == 'review':
                     snapshot_path = Path(row['directory'])/'snapshot.json'
                     snapshot = json.loads(snapshot_path.read_text()) if snapshot_path.exists() else {}
+                    if layer_project(project):
+                        publication = LayerPublication(self, project)
+                        publication.identity()
+                        publication.protections()
+                        publication.core_owner()
+                        ref = pr['baseRefName']
+                        if publication.route['pulls'].get(ref) != row['pr']:
+                            raise RuntimeError('publication review PR is no longer routed')
+                        pr = publication.candidate(ref, row['pr'], publication.export_entries())
                     identity = snapshot.get('_included_source')
                     if identity:
                         # Reconstruct only the pinned acceptance context, after
@@ -2318,8 +2679,13 @@ The service renewed/resumed this reserved Review claim; assert before edits and 
                         pr = self.batches.included_snapshot(project, pr, snapshot['baseRefOid'], identity)
                         if checks_blocker(pr) is not None:
                             raise RuntimeError('included acceptance publication evidence unavailable')
-                if row['kind'] == 'review' and pr['headRefOid'] == row['head'] and feedback(pr) == row['feedback']:
-                    body = f"{MARKER}\n{row['family']}/{result['model']} independent review of `{row['head']}`: **{result['verdict']}**.\n\n{result['evidence']}"
+                matches = pr['headRefOid'] == row['head'] and feedback(pr) == row['feedback']
+                if layer_project(project) and not matches:
+                    self.store.db.execute("UPDATE jobs SET status='failed',error='stale publication review' WHERE id=?", (row['id'],))
+                    self.cleanup(project, Path(row['directory'])/'checkout')
+                    continue
+                if row['kind'] == 'review' and matches:
+                    body = review_result_body(row, result)
                     if not row['comment_id']:
                         posted = json.loads(self.gh(project,['api',f"repos/{project['repository']}/issues/{row['pr']}/comments",'--method','POST','-f',f'body={body}']))
                         self.record_publication(project,row,posted,'comment_id',{'body':posted['body']})
@@ -2492,6 +2858,10 @@ The service renewed/resumed this reserved Review claim; assert before edits and 
                 print(f"{project['id']} CI PR#{row['number']}: deferred ({type(error).__name__})", flush=True)
 
     def tick_project(self, project, execute):
+        if layer_project(project):
+            if self.lane != 'all':
+                raise RuntimeError('standalone publication requires the sole coordinator lane')
+            return LayerPublication(self, project).tick(execute)
         self.advanced_batches = set()
         if execute and self.lane == 'ci':
             return self.tick_ci(project)
@@ -2637,6 +3007,9 @@ The service renewed/resumed this reserved Review claim; assert before edits and 
                     # invalidate the batch before normal repair on a later tick;
                     # publication/reconciliation uncertainty never permits repair.
                     continue
+                if batching and not matches_repair_claim(pr, owner):
+                    print(f"{project['id']} PR#{pr['number']}: integration review repair claim changed", flush=True)
+                    continue
                 if (batching and (pr.get('_batch_failure') or pr.get('_batch_conflict') or pr.get('_batch_review_failure'))) or (not batching and not pr['baseIncluded']) or (review and review['head'] == pr['headRefOid'] and review['result']['verdict'] == 'changes_requested'):
                     self.launch(project,pr,owner,'fix')
                 elif repair:
@@ -2720,6 +3093,9 @@ The service renewed/resumed this reserved Review claim; assert before edits and 
         current = self.pr(project,pr['number']); current_owner=json.loads(self.ticket(project,'show',owner['key']))
         if current_owner['token'] != owner['token'] or gate(current,current_owner,review) is not None: raise RuntimeError('review gates or ownership changed before push')
         self.assert_review_owner(project,owner)
+        from batch_integration import recovery_source_held
+        if recovery_source_held(self, project, current, current_owner):
+            raise RuntimeError('recovery source routing no longer permits independent integration')
         remote = run(['git','ls-remote','origin',f"refs/heads/{pr['baseRefName']}"],cwd=directory).split()[0]
         if remote != base: raise RuntimeError('main changed before push; discard prepared integration and re-review')
         commit = run(['git','rev-parse','HEAD'],cwd=directory).strip()
@@ -2881,7 +3257,10 @@ def run_lane(config, args):
             fcntl.flock(startup, fcntl.LOCK_EX)
             coordinator = Coordinator(config, args.state)
         coordinator.lane = args.lane
-        interval = dict(completion=15, ci=120, integration=30).get(args.lane, args.interval)
+        # Integration reads complete live approval evidence. Poll once a minute
+        # rather than consuming the shared REST allowance twice as fast; the
+        # independent completion lane still publishes finished work every 15s.
+        interval = dict(completion=15, ci=120, integration=60).get(args.lane, args.interval)
         while os.getppid() == args.parent_pid:
             started = time.monotonic()
             from activation import atomic
@@ -2912,6 +3291,7 @@ def main():
     parser.add_argument('--parent-pid', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
+    validate_layer_config(config)
     args.state.mkdir(parents=True,exist_ok=True)
     if args.lane:
         if not args.execute or not args.watch or not args.parent_pid or not args.project_id:

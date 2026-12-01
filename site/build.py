@@ -87,11 +87,15 @@ def repo_url(config, rel):
 
 
 def recorded_guide_source(production, name):
-    """Resolve historical scripts without relabeling already encoded media."""
+    """Resolve historical inputs for already encoded media."""
     snapshot = production.get('script_snapshot')
     if snapshot is not None and snapshot != 'site/guide/recorded':
         raise BuildError('Invalid guide script snapshot')
-    if snapshot and name in {'site/guide/lessons.json', 'site/guide/narration.json'}:
+    if snapshot and name in {
+        'site/guide/lessons.json',
+        'site/guide/narration.json',
+        'scripts/video-test.Dockerfile',
+    }:
         return ROOT / snapshot / Path(name).name
     return ROOT / name
 
@@ -244,7 +248,7 @@ def motion_sample_player():
     for video in manifest['videos']:
         name=video['name'];w,h=(1600,900) if name=='landscape' else (900,1600)
         parts.append(f'<video class="sample-{name}" controls playsinline preload="metadata" width="{w}" height="{h}" poster="/media/motion-sample/{video["poster"]}?v={video["poster_sha256"][:16]}" aria-label="Animation sample, {name} version"><source src="/media/motion-sample/{video["file"]}?v={video["sha256"][:16]}" type="video/mp4"><track kind="captions" src="/media/motion-sample/{manifest["captions"]}?v={manifest["captions_sha256"][:16]}" srclang="en" label="English">Your browser cannot play this video. Read the transcript below.</video>')
-    parts.append('<p class="sample-note">Female narration with optional English captions. Use the player’s captions menu to turn them on.</p><details><summary>Read the narration</summary><p>')
+    parts.append('<p class="sample-note">Captions are available from the player’s menu.</p><details><summary>Read the narration</summary><p>')
     parts.append(' '.join(html.escape(cue['text']) for cue in manifest['timing']['cues']))
     parts.append('</p></details><p><a href="/media/motion-sample/portrait.mp4" download>Download the phone version</a> · <a href="/media/motion-sample/landscape.mp4" download>Download the widescreen version</a></p></section>')
     return ''.join(parts)
