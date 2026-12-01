@@ -249,17 +249,17 @@ def motion_sample_player():
     for video in manifest['videos']:
         name=video['name'];w,h=(1600,900) if name=='landscape' else (900,1600)
         parts.append(f'<video class="sample-{name}" controls playsinline preload="metadata" width="{w}" height="{h}" poster="/media/motion-sample/{video["poster"]}?v={video["poster_sha256"][:16]}" aria-label="Animation sample, {name} version"><source src="/media/motion-sample/{video["file"]}?v={video["sha256"][:16]}" type="video/mp4"><track kind="captions" src="/media/motion-sample/{manifest["captions"]}?v={manifest["captions_sha256"][:16]}" srclang="en" label="English">Your browser cannot play this video. Read the transcript below.</video>')
-    parts.append('<p class="sample-note">Female narration with optional English captions. Use the player’s captions menu to turn them on.</p><details><summary>Read the narration</summary><p>')
+    parts.append('<p class="sample-note">Captions are available from the player’s menu.</p><details><summary>Read the narration</summary><p>')
     parts.append(' '.join(html.escape(cue['text']) for cue in manifest['timing']['cues']))
     parts.append('</p></details><p><a href="/media/motion-sample/portrait.mp4" download>Download the phone version</a> · <a href="/media/motion-sample/landscape.mp4" download>Download the widescreen version</a></p></section>')
     return ''.join(parts)
 
 
 def overview_player():
-    manifest=overview_manifest();parts=['<section class="overview-intro" id="overview" aria-labelledby="overview-title"><p class="eyebrow">Start with the big picture</p><h2 id="overview-title">How SuiFleet works</h2><p id="overview-description">A short animated introduction to approvals, shared records, software files and device clients. Female narration with optional English captions; use the player’s captions menu to turn them on or off.</p>']
+    manifest=overview_manifest();parts=['<section class="overview-intro" id="overview" aria-labelledby="overview-title"><p class="eyebrow">Start with the big picture</p><h2 id="overview-title">How SuiFleet works</h2><p id="overview-description">A short animated introduction to approvals, shared records, software files and device clients. Captions are available from the player’s menu.</p>']
     for video in manifest['variants']:
         parts.append(f'<video class="overview-video overview-{video["name"]}" data-mp4-sha256="{video["fallback_sha256"]}" controls playsinline preload="none" width="{video["width"]}" height="{video["height"]}" poster="/media/overview/{video["poster"]}?v={video["poster_sha256"][:16]}" aria-label="How SuiFleet works, {video["name"]} version" aria-describedby="overview-description"><source src="/media/overview/{video["file"]}?v={video["file_sha256"][:16]}" type="video/webm"><source src="/media/overview/{video["fallback"]}?v={video["fallback_sha256"][:16]}" type="video/mp4"><track kind="captions" src="/media/overview/{manifest["captions"]}?v={manifest["captions_sha256"][:16]}" srclang="en" label="English">Your browser cannot play the video. Read the transcript below.</video>')
-    parts.append('<p class="overview-caption">Illustrative animation. Installation results and current health are different; your platform controls its installer and any reboot.</p><details><summary>Read the complete narration</summary><ol class="overview-transcript">')
+    parts.append('<details><summary>Read the complete narration</summary><ol class="overview-transcript">')
     for scene in manifest['scenes']:
         parts.append('<li><strong>'+html.escape(scene['title'])+'</strong><p>'+html.escape(scene['text'])+'</p></li>')
     parts.append('</ol></details><p><a class="button primary" href="/guide/">Continue to the product guide →</a></p></section>')

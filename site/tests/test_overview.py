@@ -29,7 +29,7 @@ class OverviewTest(unittest.TestCase):
   self.assertEqual(len(p.videos),2);self.assertEqual(len(p.tracks),2)
   for video in p.videos:self.assertIn('controls',video);self.assertIn('playsinline',video);self.assertNotIn('autoplay',video);self.assertEqual(video['preload'],'none')
   for track in p.tracks:self.assertEqual(track['kind'],'captions');self.assertEqual(track['srclang'],'en');self.assertNotIn('default',track)
-  self.assertIn('Read the complete narration',markup);self.assertIn('Illustrative animation',markup)
+  self.assertIn('Read the complete narration',markup);self.assertNotIn('Illustrative animation',markup)
 
  def test_altered_editorial_plate_is_rejected(self):
   manifest=build.overview_manifest();manifest['assets_sha256']['site/motion-sample/art/editorial-scene.png']='0'*64
