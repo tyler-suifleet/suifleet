@@ -1,14 +1,14 @@
 # Install on macOS
 
-Install the native LaunchDaemon for evaluation on macOS 15 Apple silicon. Hosted runner evidence does not establish acceptance on your physical Mac.
+Install the SuiFleet client as a native LaunchDaemon on macOS 15 on Apple silicon.
 
 ## Prerequisites
 
-Have administrative access, a reviewed checkout with Rust 1.94.0 or an authenticated supplied bundle, and connection settings for your fleet. macOS reads its software key directly; it does not use the Linux signing service.
+You need administrative access, either a SuiFleet source checkout with Rust 1.94.0 or a verified release bundle from your operator, and the connection settings for your fleet. macOS reads its software key directly; it does not use the Linux signing service.
 
 ## Steps
 
-1. From the reviewed checkout, build and install:
+1. From the source checkout, build and install:
 
 ```sh
 cargo build --locked --release --manifest-path suifleet-edge/Cargo.toml
@@ -31,8 +31,8 @@ The LaunchDaemon runs and sends authenticated reports for the registered device.
 
 ## Recovery and limits
 
-Inspect launchd state, logs, IDs and funding before retrying. Preserve the device key and state. Linux systemd/cgroup isolation and privileged platform helpers do not apply on macOS; consult the technical reference for native containment and unsupported APIs. Never claim hardware-key protection from this software-key installation.
+Check launchd state, logs, IDs and funding before you retry. Keep the device key and state. Linux systemd and cgroup isolation and the privileged platform helpers do not apply on macOS; see the technical reference for native containment and unsupported APIs. The macOS client stores a software key, not a hardware-protected key.
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](MACOS_RUNTIME.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [the macOS runtime reference](MACOS_RUNTIME.md).

@@ -1,27 +1,31 @@
 # Choose fleet check and reporting settings
 
-Balance update responsiveness, report frequency and storage retention against estimated network usage.
+Balance update responsiveness, report frequency and storage retention against estimated network costs.
 
 ## Prerequisites
 
-Connect the device operating budget owner on the intended network. Configure a device operating budget and review workload assumptions. Price estimates are planning information, not a purchase or guaranteed invoice.
+- A connected account that owns the device operating budget, on the correct network.
+- A configured device operating budget.
+- A rough idea of your fleet's workload.
+
+Cost estimates help you plan. Actual charges depend on network prices at the time.
 
 ## Steps
 
-1. Open **Fleet settings**. Review the saved values and estimate inputs before selecting options.
-2. Choose update checks, rollout fast checks, health reports, log archives and retention. Read the per-device and fleet estimate for each option.
-3. Review the proposed values and wallet fee, then save. Saving does not buy a subscription or add money to the device operating budget.
-4. Refresh the saved settings and let devices perform their next check. Device-local configuration may make checks slower, never faster than the fleet's configured floor.
-5. Monitor actual usage on **Device and storage budgets** and adjust deliberately.
+1. Open **Fleet settings**. Review the saved values and estimate inputs.
+2. Choose update checks, rollout fast checks, health reports, log archives and retention. Each option shows a per-device and fleet-wide estimate.
+3. Review the new values and the wallet fee, then save. Saving does not buy a subscription or add funds to the budget.
+4. Refresh to confirm the saved settings, then let devices pick them up at their next check. A device's local configuration can make checks slower than the fleet setting, never faster.
+5. Watch actual usage on **Device and storage budgets** and adjust as needed.
 
 ## Expected result
 
-The console confirms saved settings after successful execution. Devices apply them at their next check. Retention is stored in whole Walrus epochs rounded up; epoch durations differ by network.
+The console shows the saved settings after the transaction succeeds. Devices apply them at their next check. Retention is stored in whole Walrus epochs, rounded up. Epoch length differs by network.
 
 ## Recovery and limits
 
-If an option exceeds the connected network's epoch bound it is disabled. For missing prices or unreadable settings, retry reads rather than signing a guessed value. Older clients or manifests without settings support retain local behavior. Provider failure does not erase already applied settings; inspect logs and current chain state before repeating a write.
+Options that exceed the network's epoch limit are disabled. If prices or settings fail to load, retry instead of saving a guessed value. Older clients or manifests without settings support keep their local behavior. A provider outage does not erase applied settings; check logs and the current on-chain state before saving again.
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](FLEET_SETTINGS.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [Fleet settings](FLEET_SETTINGS.md).

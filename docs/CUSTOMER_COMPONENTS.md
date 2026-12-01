@@ -4,25 +4,29 @@ Use versioned components to distribute authenticated software for a specific ope
 
 ## Prerequisites
 
-Connect the publishing account, have network and storage funds, an installed registered target, and reviewed artifact bytes with explicit lifecycle behavior. For confidential delivery, first create an [access policy](CUSTOMER_ACCESS_POLICIES.md) and configure verified key servers.
+- A connected publishing account with network and storage funds.
+- At least one installed, registered target device.
+- The artifact you want to ship, with explicit lifecycle behavior.
+
+For confidential delivery, first create an [access policy](CUSTOMER_ACCESS_POLICIES.md) and configure verified key servers.
 
 ## Steps
 
-1. Open **Components** and select **Publish version** (or **Publish your first version** for an empty library). If prompted, complete **Set up publishing** to create your publisher catalog. Enter the component name, version and platform manifests matching your targets; manifest selection uses the first matching OS/architecture entry.
-2. Review the artifact and recipe. Enable recipe commands only on devices authorized to execute those commands. Recipes with neither install nor run delegate to the explicitly configured platform updater.
-3. Choose confidential delivery and its policy for proprietary content. Public delivery must be an explicit acknowledged choice. Uploads consume storage even if a later wallet step fails.
-4. Approve the version registration. Check successful effects and refresh the component before deploying it.
-5. Open **Deploy component**, select the device or group and intended release. Review targets and rollout controls before approving. For a managed library, select desired versions deliberately rather than treating every new upload as a deployment.
-6. Inspect each target's authenticated receipt and application readiness. Expand gradually only after the first harmless test succeeds.
+1. Open **Components** and select **Publish version** (or **Publish your first version** if the library is empty). If prompted, complete **Set up publishing** to create your publisher catalog. Enter the component name, version and platform manifests for your targets. A device uses the first manifest entry that matches its OS and architecture.
+2. Review the artifact and recipe. Enable recipe commands only on devices you want to run those commands. A recipe with neither install nor run hands the artifact to the device's configured platform updater.
+3. For proprietary content, choose confidential delivery and select its policy. Public delivery requires an explicit acknowledgement. Uploads use storage even if a later wallet step fails.
+4. Approve the version registration. Wait for the transaction to succeed, then refresh the component before you deploy it.
+5. Open **Deploy component** and select the device or group and the release. Review the targets and rollout controls, then approve. For a managed library, choose desired versions deliberately. A new upload is not deployed automatically.
+6. Check each target's authenticated receipt and application readiness. Expand the rollout gradually after the first harmless test succeeds.
 
 ## Expected result
 
-The immutable version appears in the catalog and eligible devices select the matching manifest, authenticate recipe and artifact digests, then report their command/lifecycle result.
+The version appears in the catalog and cannot be changed. Eligible devices select the matching manifest, authenticate the recipe and artifact digests, then report their command and lifecycle result.
 
 ## Recovery and limits
 
-If no manifest matches, publish a corrected version rather than changing immutable bytes. For download, policy or digest failures, repair the cause before a new deployment. Refresh after uncertain submission to avoid duplicates. An Applied receipt is a command/readiness result, never proof of healthy OS boot. Platform installers own reboot and firmware rollback.
+If no manifest matches a device, publish a corrected version. Versions are immutable. For download, policy or digest failures, fix the cause before you deploy again. If you are unsure whether a submission went through, refresh before retrying to avoid duplicates. An Applied receipt reports the command and readiness result; it does not confirm a healthy OS boot. Your platform installer handles reboot and firmware rollback.
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](COMPONENT_CATALOG.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [Component catalog](COMPONENT_CATALOG.md).

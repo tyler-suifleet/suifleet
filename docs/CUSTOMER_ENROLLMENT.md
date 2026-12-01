@@ -4,7 +4,7 @@ Use Enrollment to reserve device names and give each target a single-use bootstr
 
 ## Prerequisites
 
-Connect the fleet operator account on the intended network. For custom Yocto images, add the [enrollment companion layer](CUSTOMER_YOCTO.md) alongside the pinned public layer. Then install a client with the first-boot enrollment unit and prepare the root filesystem with the public batch settings. The client provisions its own unique key at boot. Have funds for claim enrollment sponsorship and separately for ongoing device reports. Treat credential archives as secrets.
+Connect your fleet operator account on the network shown in the console. For custom Yocto images, add the [enrollment companion layer](CUSTOMER_YOCTO.md) alongside the pinned public layer. Then install a client with the first-boot enrollment unit and prepare the root filesystem with the public batch settings. The client provisions its own unique key at boot. Have funds for claim enrollment sponsorship and separately for ongoing device reports. Treat credential archives as secrets.
 
 For already-flashed cards and USB volumes, see [Write one claim per medium](#write-one-claim-per-medium).
 
@@ -13,7 +13,7 @@ For already-flashed cards and USB volumes, see [Write one claim per medium](#wri
 1. Open **Enrollment**. The page selects an open enrollment batch; use **Create another batch** for a new quota or expiry.
 2. Use **Pair one device** (serial required; a blank name uses the serial), **Import CSV** (`serial` required; `alias` or `name`, and `group` optional), or **Import roster file**. Rows are checked as you type; resolve duplicate names, serials and ambiguous groups before continuing.
 3. Select **Download credentials**. If the batch uses an updater, reporting, logs or archives, paste its TOML configuration in **Advanced → Batch configuration template**. Keep the archive offline: it is the only saved copy of the browser-generated claim keys. Each `enrollment/SERIAL/` folder contains `enroll.toml`, `claim.key`, `deployment.json` and, when supplied, `config.template.toml`.
-4. Select **Run pending transactions** to register and fund claims. Approve only the intended network and batch in your wallet.
+4. Select **Run pending transactions** to register and fund claims. In your wallet, approve only transactions for your network and this batch.
 5. Install the same [public trust settings](ENROLLMENT.md#automatic-linux-first-boot) in the root filesystem for the batch. Put exactly one `enrollment/SERIAL/` folder on each unit's private writable boot partition or configured provisioning media.
 6. Boot the device. First-boot enrollment verifies the inputs, consumes the claim, writes the client configuration and starts the client. Check `enrollment-status.json` in the unit's folder. The same status code goes to the service journal. If you supplied no updater template, the default updater refuses artifacts until you configure an updater. On a device without first-boot enrollment, run `sudo suifleet --enroll /path/to/enroll.toml` and install the manifest, `signer.toml` and `config.toml` as described in [setup](INSTALL_DEVICE_CLIENT.md#configuration-file).
 7. Run pending transactions again to bind enrolled devices to their reserved aliases, serials and groups. Use **Fund enrolled devices** or your configured device operating budget for ongoing reports.
@@ -36,7 +36,7 @@ root. The host must identify the disk as removable. If a reader reports the
 medium as fixed, use a removable reader instead. On Windows, use a Linux or
 macOS provisioning station and attach the media directly to that host.
 
-From the SuiFleet source checkout, substitute your archive and volume paths:
+From a SuiFleet source checkout, run this with your archive and volume paths:
 
 ```sh
 python3 scripts/provision_enrollment_media.py --log "$HOME/private/assignments.db" \
@@ -79,4 +79,4 @@ Refresh after an interrupted transaction; the page reconciles confirmed work. Re
 
 ## Technical reference
 
-For integrators and auditors: [implementation details, API and validation provenance](ENROLLMENT.md). This reference includes engineering history; it is not an installation shortcut or a claim of production acceptance.
+For implementation details, see [the enrollment reference](ENROLLMENT.md).
