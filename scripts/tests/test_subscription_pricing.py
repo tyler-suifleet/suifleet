@@ -436,7 +436,8 @@ class PublicPricingTests(unittest.TestCase):
         self.assertIn(f'Up to {at_cost["max_devices"]:,} devices per organization', plan)
         self.assertIn(f'Up to {partners["max_devices"]:,} devices each at cost for {partners["term_months"]} months', plan)
         page = self.site.generated()
-        self.assertIn('Larger fleet or a pilot?', page)
+        band = self.prices['base']['tiers'][0]['upToDevices']
+        self.assertIn(f'Over {band:,} devices, or need custom terms? We’ll quote it for you.', page)
         # Managed support, at-cost and design-partner terms are quoted individually, not public plans.
         for text in ('Managed', 'managed', 'At-cost', 'at cost', 'per organization', 'design partner', 'case study',
                      self.site.usd(managed['monthly_minimum_usd'])):
