@@ -5,11 +5,11 @@
   "duration_seconds": 20,
   "source_sha256": {
     "site/motion-sample/src/index.tsx": "3241617bdd802505d7e60c05055af3feb32863e7ccdbe9b3d486b22e91092f40",
-    "site/motion-sample/render.mjs": "773179239631e63c8be9956d5155d2d32f73cb67c510edbac779ebdf3ebb94b4",
+    "site/motion-sample/render.mjs": "28468b0254bdf474a511824af170a6d5f3ee8c1dcc9728ad6be3e88f5e514a83",
     "site/motion-sample/prepare.py": "e80d9096912306d7cc3ac695e95828db6df521464092739e015a3910f38d91a7",
     "site/motion-sample/script.json": "4b2a538fa8b9e4ff2fe732e726c35cc96fe800bf0c1b84defaf6607f3f49a3b0",
     "site/motion-sample/package.json": "180f9b32736fef5e613def2c90f5bc97e970dddf6376b33c33f352770de24776",
-    "site/motion-sample/package-lock.json": "cfea27dffa0c1a16bc75f986b7f62db6d8c8136d8803d5ed94c41f7253856207"
+    "site/motion-sample/package-lock.json": "27c6a8a166e7046ddc3427743229dfce9992f9779e25274013cd47e988f28f5c"
   },
   "assets_sha256": {
     "site/src/assets/inter-variable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
@@ -46,7 +46,7 @@
     {
       "name": "landscape",
       "file": "landscape.mp4",
-      "sha256": "c9fde883276d04cccac280070a33a8275e147841d563a85c9ee297d7815df544",
+      "sha256": "ba7e045dd65a6e5470327fedf1ab13c6f89998475dfa99df4e3377aabac261fd",
       "poster": "landscape.png",
       "width": 1600,
       "height": 900,
@@ -55,7 +55,7 @@
     {
       "name": "portrait",
       "file": "portrait.mp4",
-      "sha256": "2feadbf899e645349046df3483e2499eeb4d3e173c3a480263600522e107b888",
+      "sha256": "72830a35b9ec3b5bf38e7bd8eaab73d882a587341d49e8ced5666096a550e9b4",
       "poster": "portrait.png",
       "width": 900,
       "height": 1600,
