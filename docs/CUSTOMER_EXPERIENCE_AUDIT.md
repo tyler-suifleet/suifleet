@@ -67,6 +67,8 @@ Existing pinned device clients need the generated version-3 connection settings 
 
 All routes below were inspected signed out and through connected read-only navigation. Missing live configuration is not substituted with a fabricated success state.
 
+These are the routes as audited. The console menu has since been reorganized; the old addresses now redirect: `/budget/` and `/entitlements/` to **Billing** (Funds for your devices), `/enrollment/` to **Devices** → Add devices, `/services/` to a device's Services tab on **Devices**, `/firmware/`, `/rollouts/` and `/deployments/` to **Updates**, `/access/` to **Software** → Who can open private releases, and `/handover/` to **Settings** → Advanced → Transfer fleet ownership.
+
 | Route | Purpose in customer language; assessment |
 |---|---|
 | `/` | Fleet summary and incidents. Updated report-versus-online explanation. Current test profile could not verify all alerts; that remains an explicit unavailable state. |

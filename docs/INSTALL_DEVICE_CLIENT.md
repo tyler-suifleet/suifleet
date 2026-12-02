@@ -255,7 +255,7 @@ a superseded release. Get it from one of these:
   `deployment.json` for the network shown in the console. It does not include
   the Device or DeviceCap IDs, the signer configuration or the daemon
   configuration.
-- Enrollment media from the Enrollment page, which already include it.
+- Enrollment media from Devices → Add devices, which already include it.
 - A publisher's release directory, `deployments/ENV/current/`
   ([DEPLOYMENT_MANIFEST.md](DEPLOYMENT_MANIFEST.md)).
 
@@ -348,9 +348,9 @@ It prints `Verified deployment configuration` on success.
 
 ## First-boot enrollment
 
-With Enrollment, the device registers itself and you never copy an address.
-On the Enrollment page, create a policy, reserve names and download the
-credential media. Copy each device's `enroll.toml`, `claim.key` and
+With enrollment, the device registers itself and you never copy an address.
+In the console, open Devices → Add devices, create a batch, add serial numbers
+and download the credential media. Copy each device's `enroll.toml`, `claim.key` and
 `deployment.json` to its provisioning media. After provisioning, run this on
 the device:
 
@@ -365,7 +365,7 @@ details, claim funding and security.
 
 ## Register by address
 
-Without Enrollment, register one device at a time:
+Without enrollment, register one device at a time:
 
 1. Read the device address as described above.
 2. In the console, open Get started, or Devices → Register by address. Paste
@@ -377,8 +377,8 @@ Without Enrollment, register one device at a time:
    the objects the address owns (`sui client objects DEVICE_ADDRESS`). Put the
    DeviceCap ID into `signer.toml` and both IDs into `config.toml`, then
    install them in that order.
-4. Give the device a little SUI for status reports, or add it to the fleet
-   budget during registration.
+4. Give the device a little SUI for status reports, or fund it from your
+   device funds (Billing → Funds for your devices) during registration.
 
 <a id="check-that-it-is-running"></a>
 

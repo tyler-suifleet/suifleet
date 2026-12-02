@@ -32,9 +32,11 @@ class SiteTest(unittest.TestCase):
         navigation = (SITE.parent / 'dapp/src/components/ConsoleNavigation.tsx').read_text()
         labels = dict(re.findall(r'href:\s*"([^"]+)"\s*,\s*label:\s*"([^"]+)"', navigation))
         self.assertIn('/components', labels)
-        self.assertIn('/firmware', labels)
+        self.assertIn('/updates', labels)
+        self.assertNotIn('/firmware', labels)
         for step in build.load_json(SITE / 'guide/steps.json')['steps']:
-            route = '/' + step['console_route'].strip('/')
+            # Deep links (?add=1, #funds) open a section of the page the menu entry names.
+            route = '/' + re.split(r'[?#]', step['console_route'], maxsplit=1)[0].strip('/')
             with self.subTest(step=step['id']):
                 self.assertIn(route, labels)
                 self.assertEqual(step['console_label'], labels[route])
@@ -151,7 +153,10 @@ class SiteTest(unittest.TestCase):
         self.assertIn('not encrypted and can be read by anyone', by_id['publish-version']['summary'])
         self.assertNotIn('A catalog version deploys once', ' '.join(by_id['deploy-group']['actions']))
         self.assertIn('Library versions support', ' '.join(by_id['deploy-group']['actions']))
-        self.assertIn('Desired state supports groups only', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('Keep these groups on this version', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('groups only, when no individual devices are selected', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('Applies only when no individual devices are selected.',
+                      (SITE.parent / 'dapp/src/components/updates/NewUpdate.tsx').read_text())
         self.assertIn('must return and approve each next batch', by_id['staged-rollout']['summary'])
         self.assertIn('does not advance on its own', by_id['staged-rollout']['summary'])
         self.assertIn('closing the browser stops coordination', ' '.join(by_id['staged-rollout']['actions']))

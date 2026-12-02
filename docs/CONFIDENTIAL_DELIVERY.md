@@ -10,7 +10,7 @@ This is a commercial-prototype baseline, not a KMS/HSM service or a home for reg
 |---|---|---|
 | Access policy | [`seal_policy.move`](../contracts/sources/seal_policy.move) | Who may obtain keys: accounts, devices, device groups |
 | Encryption | [`dapp/src/lib/seal.ts`](../dapp/src/lib/seal.ts), [`walrus.ts`](../dapp/src/lib/walrus.ts) | Seal-encrypts before upload; confidential by default |
-| Policy UI | `/access` ([`access-policy.ts`](../dapp/src/lib/access-policy.ts)) | Create, grant, revoke, rotate |
+| Policy UI | `/components/#access`, Software → Who can open private releases; `/access` redirects there ([`access-policy.ts`](../dapp/src/lib/access-policy.ts)) | Create, grant, revoke, rotate |
 | Edge client | [`seal.rs`](../suifleet-edge/src/seal.rs), [`seal_client.rs`](../suifleet-edge/src/seal_client.rs) | Sessions, key fetch, decryption, verification |
 | Session holder | [signing service](KEY_ISOLATION.md) `seal` intent | Certifies sessions with the device key; holds the session key |
 

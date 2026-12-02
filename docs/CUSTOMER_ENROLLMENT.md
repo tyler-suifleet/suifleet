@@ -1,6 +1,6 @@
 # Enroll devices and prepare provisioning media
 
-Use Enrollment to reserve device names and give each target a single-use bootstrap credential, without copying device addresses into the console.
+Use **Devices** → **Add devices** to reserve device names and give each target a single-use bootstrap credential, without copying device addresses into the console.
 
 ## Prerequisites
 
@@ -10,13 +10,13 @@ For already-flashed cards and USB volumes, see [Write one claim per medium](#wri
 
 ## Steps
 
-1. Open **Enrollment**. The page selects an open enrollment batch; use **Create another batch** for a new quota or expiry.
-2. Use **Pair one device** (serial required; a blank name uses the serial), **Import CSV** (`serial` required; `alias` or `name`, and `group` optional), or **Import roster file**. Rows are checked as you type; resolve duplicate names, serials and ambiguous groups before continuing.
-3. Select **Download credentials**. If the batch uses an updater, reporting, logs or archives, paste its TOML configuration in **Advanced → Batch configuration template**. Keep the archive offline: it is the only saved copy of the browser-generated claim keys. Each `enrollment/SERIAL/` folder contains `enroll.toml`, `claim.key`, `deployment.json` and, when supplied, `config.template.toml`.
-4. Select **Run pending transactions** to register and fund claims. In your wallet, approve only transactions for your network and this batch.
+1. Open **Devices** and select **Add devices**. Under **1. Enrollment batch**, set a **Quota** and **Valid for days**, then select **Create batch**. If you already have a batch, pick it under **Batch** or use **Create another batch** for a new quota or expiry.
+2. Under **2. Add devices**, use **Pair one device** (serial required; a blank name uses the serial), **Import CSV** (`serial` required; `alias` or `name`, and `group` optional), or **Import roster file**. Rows are checked as you type; resolve duplicate names, serials and ambiguous groups before continuing.
+3. Tick **I understand this download is the only copy of these credentials**, then select **Download credentials**. If the batch uses an updater, reporting, logs or archives, paste its TOML configuration in **Advanced → Batch configuration template**. Keep the archive offline: it is the only saved copy of the browser-generated claim keys. Each `enrollment/SERIAL/` folder contains `enroll.toml`, `claim.key`, `deployment.json` and, when supplied, `config.template.toml`.
+4. Under **3. Register and enroll**, select **Run pending transactions** to register and fund claims. In your wallet, approve only transactions for your network and this batch.
 5. Install the same [public trust settings](ENROLLMENT.md#automatic-linux-first-boot) in the root filesystem for the batch. Put exactly one `enrollment/SERIAL/` folder on each unit's private writable boot partition or configured provisioning media.
 6. Boot the device. First-boot enrollment verifies the inputs, consumes the claim, writes the client configuration and starts the client. Check `enrollment-status.json` in the unit's folder. The same status code goes to the service journal. If you supplied no updater template, the default updater refuses artifacts until you configure an updater. On a device without first-boot enrollment, run `sudo suifleet --enroll /path/to/enroll.toml` and install the manifest, `signer.toml` and `config.toml` as described in [setup](INSTALL_DEVICE_CLIENT.md#configuration-file).
-7. Run pending transactions again to bind enrolled devices to their reserved aliases, serials and groups. Use **Fund enrolled devices** or your configured device operating budget for ongoing reports.
+7. Run pending transactions again to bind enrolled devices to their reserved aliases, serials and groups. Use **Fund enrolled devices** or your funds in **Billing** → **Funds for your devices** for ongoing reports.
 
 ## Write one claim per medium
 

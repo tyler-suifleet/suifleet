@@ -31,7 +31,8 @@ const path = require('node:path');
       await page.goto('https://app.suifleet.io/' + step.console_route, {waitUntil:'networkidle'});
       await page.getByRole('navigation', {name:'Main', exact:true})
         .getByRole('link', {name:step.console_label, exact:true}).filter({visible:true}).waitFor();
-      if (['publish-version', 'deploy-group'].includes(step.id)) {
+      // Pages whose heading is the menu label itself (Software's page heading is "Software library").
+      if (['capacity-plan', 'deploy-group', 'staged-rollout'].includes(step.id)) {
         await page.getByRole('heading', {name:step.console_label, exact:true}).waitFor();
       }
     }

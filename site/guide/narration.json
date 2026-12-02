@@ -29,7 +29,7 @@
         },
         {
           "source_start": 14.143,
-          "text": "Your fleet is selected. Next check device capacity: network funds do not increase your device limit."
+          "text": "Your fleet is selected. Next choose a plan on Billing: device funds do not increase your device limit."
         }
       ],
       "source_sha256": "d0a26aaf102af4b274dc881338e41318c01059d27822ec4bbb50c6bdc0776a10",
@@ -40,19 +40,19 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Check Device capacity before funding devices. A subscription provides places for devices; network deposits pay operating fees."
+          "text": "Check your plan on Billing before funding devices. A plan provides places for devices; device funds pay operating fees."
         },
         {
           "source_start": 3.814,
-          "text": "Choose Plans and billing. Review device capacity and the price shown before approving your selection."
+          "text": "Choose Billing. Review Devices on your plan and the price shown before approving your selection."
         },
         {
           "source_start": 10.412,
-          "text": "Review the device limit, token amount and verified payment recipient, then approve prepayment. It is separate from device operating funds."
+          "text": "Review the device limit, token amount and price, then click Pay and approve. It is separate from funds for your devices."
         },
         {
           "source_start": 17.657,
-          "text": "Apply the due prepaid payment to activate capacity. This uses the subscription balance, not another wallet payment; approval still costs a network fee."
+          "text": "Activate your device slots. This uses the plan balance, not another wallet payment; approval still costs a network fee."
         },
         {
           "source_start": 28.538,
@@ -67,19 +67,19 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "The device operating budget pays operating fees, such as sending device reports. It is separate from your subscription device limit. Choose Device and storage budgets in the sidebar."
+          "text": "Funds for your devices pay operating fees, such as sending device reports. They are separate from your plan's device limit. Choose Billing in the sidebar, then Funds for your devices."
         },
         {
           "source_start": 3.708,
-          "text": "Enter a deposit in SUI. Devices use these operating funds within your limits. File and log storage has separate funding controls."
+          "text": "Move the planner sliders, or enter an amount to add in SUI. Devices use these funds within your limits. File and log storage has its own Storage funds card."
         },
         {
           "source_start": 7.223,
-          "text": "Approve the deposit in your wallet. A budget is created only if your fleet needs one."
+          "text": "Click Add funds and approve the deposit in your wallet. Your first deposit sets up your device funds."
         },
         {
           "source_start": 12.835,
-          "text": "Confirmed. The balance under Keep devices reporting shows the confirmed deposit. Device readiness and health are checked separately."
+          "text": "Confirmed. Device funds now shows the confirmed deposit. Device readiness and health are checked separately."
         }
       ],
       "source_sha256": "e52c3cc35892584d54a5324696df881cb6533fa88f956ab83226db1686975dbb",
@@ -113,15 +113,15 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Batch enrollment prepares many devices before first boot. Reserve names and serial numbers, then securely give each device its own single-use credential during manufacturing. This avoids registering large fleets one by one. For a production batch, choose Enrollment in the sidebar."
+          "text": "Adding devices in bulk prepares many devices before first boot. Add serial numbers, then securely give each device its own single-use credential during manufacturing. This avoids registering large fleets one by one. For a production batch, choose Devices in the sidebar, then Add devices."
         },
         {
           "source_start": 6.619,
-          "text": "This recording reuses the confirmed batch policy created during setup. On first use, choose the device limit and expiry, then create the policy."
+          "text": "This recording reuses the confirmed enrollment batch created during setup. On first use, choose the quota and expiry, then create the batch."
         },
         {
           "source_start": 6.653,
-          "text": "2. Reserve names and serial numbers: paste a roster CSV and click Check."
+          "text": "2. Add devices: import a CSV of serial numbers and names. Rows are checked as you type."
         },
         {
           "source_start": 11.147,
@@ -144,7 +144,7 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Your software library stores a release once so you can deploy the same version to different devices later. Publishing alone does not install it. Choose Software library in the sidebar to publish software."
+          "text": "Your software library stores a release once so you can send the same version to different devices later. Publishing alone does not install it. Choose Software in the sidebar to publish software."
         },
         {
           "source_start": 7.434,
@@ -164,7 +164,7 @@
         },
         {
           "source_start": 64.951,
-          "text": "Version published. It is now in the library, ready to deploy."
+          "text": "Version published. It is now in the library, ready to send from Updates."
         }
       ],
       "source_sha256": "89b72f28562be488a6fe899d861fbef53d3f804c74030ab4ca2aac527dcbf064",
@@ -175,7 +175,7 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Deployments request a published version for selected devices. Use a group to update related machines together. A request is separate from the device installing it and reporting the outcome. On Devices, open the Device groups tab and create a group."
+          "text": "An update requests a published version for selected devices. Use a group to update related machines together. A request is separate from the device installing it and reporting the outcome. On Devices, open the Device groups tab and create a group."
         },
         {
           "source_start": 7.36,
@@ -183,27 +183,27 @@
         },
         {
           "source_start": 16.022,
-          "text": "In the component library, choose Deploy this version."
+          "text": "Choose Updates and click New update, or choose Deploy this version in Software."
         },
         {
           "source_start": 21.28,
-          "text": "Select the group as the target. This example also selects desired state, which keeps this version requested for group members."
+          "text": "Select the group as the target and choose Update all now. This example keeps the group on this version, so group members keep getting it."
         },
         {
           "source_start": 25.292,
-          "text": "Click Deploy and approve. Device clients process this request when ready. Creating it alone does not prove installation."
+          "text": "Click Approve and update, and approve in your wallet. Device clients process this request when ready. Sending it alone does not prove installation."
         },
         {
           "source_start": 44.876,
-          "text": "Deployment created. Devices report signed results under Deployments."
+          "text": "Update sent. Devices report signed results under Update history."
         },
         {
           "source_start": 48.806,
-          "text": "After the Linux device client processes the update, open Deployments to verify its result. This is a disposable software test, not a physical Raspberry Pi."
+          "text": "After the Linux device client processes the update, open Update history to verify its result. This is a disposable software test, not a physical Raspberry Pi."
         },
         {
           "source_start": 54.607,
-          "text": "Applied is a verified device receipt: the client downloaded the software, completed its configured installer and reported success. It does not prove a long-running service is healthy. Deployment created alone did not prove this."
+          "text": "Updated is a verified device receipt: the client downloaded the software, completed its configured installer and reported success. It does not prove a long-running service is healthy. Sending the update alone did not prove this."
         }
       ],
       "source_sha256": "cdfb44f7c54c0b13d70f8970a104673c9802418e36cf2b14cb0c9f612d9fd8c2",
@@ -214,23 +214,23 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "A gradual rollout limits how many devices receive an update at once, so you can check results before continuing. Cohorts are batches. Creation alone starts no devices, and you return to approve further progress. Choose Rollouts in the sidebar to release in stages."
+          "text": "A gradual rollout limits how many devices receive an update at once, so you can check results before continuing. Creation alone starts no devices, and you return to approve each next batch. Choose Updates in the sidebar, then New update, to release in stages."
         },
         {
           "source_start": 3.165,
-          "text": "Open Create a gradual rollout. Choose the published version and matching device platform from your library."
+          "text": "Choose the published version and devices, then under How to roll out choose Roll out gradually."
         },
         {
           "source_start": 10.004,
-          "text": "A cohort is a batch of devices. Add named devices or groups to the first batch; a device belongs to only one batch."
+          "text": "Set the number of batches. Each device belongs to only one batch."
         },
         {
           "source_start": 11.304,
-          "text": "Set the pacing, observation period and failure threshold, then review the exact plan. Creating a rollout does not start any device."
+          "text": "Set the wait between batches and the failure limit, then review the exact plan. Creating a rollout does not start any device."
         },
         {
           "source_start": 19.97,
-          "text": "Select the rollout, then admit the first devices after checking device health."
+          "text": "Under Active rollouts, choose Start next batch to admit the first devices after checking device health."
         },
         {
           "source_start": 21.513,
@@ -253,7 +253,7 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Access policies are optional controls for confidential software. Choose who can open encrypted files before publishing a private release. They do not give permission to administer the fleet. Open Access policies. A policy controls decryption for confidential releases."
+          "text": "Private release access is optional, for confidential software. Choose who can open encrypted files before publishing a private release. It does not give permission to administer the fleet. In Software, open Who can open private releases. A policy controls decryption for confidential releases."
         },
         {
           "source_start": 8.635,
@@ -272,19 +272,19 @@
       "cues": [
         {
           "source_start": 0.0,
-          "text": "Fleet settings choose how often devices check for updates and send reports, and how much data they retain. These choices affect freshness and operating cost. Daily reporting is not live monitoring. Open Fleet settings to choose reporting and update intervals."
+          "text": "Device reporting settings choose how often devices check for updates and send reports, and how much data they retain. These choices affect freshness and operating cost. Daily reporting is not live monitoring. Open Settings, then Device reporting, to choose reporting and update intervals."
         },
         {
           "source_start": 1.604,
-          "text": "Review the estimate, then save. Saving settings does not add money to the budget."
+          "text": "Review the estimate, then save. Saving settings does not add funds."
         },
         {
           "source_start": 3.694,
-          "text": "This small demo budget does not cover the estimate. Save anyway records settings only; it adds no funds."
+          "text": "This small demo fleet's funds do not cover the estimate. Save anyway records settings only; it adds no funds."
         },
         {
           "source_start": 7.978,
-          "text": "Devices apply settings at their next check. The Device and storage budgets page holds their funds separately."
+          "text": "Devices apply settings at their next check. Billing, under Funds for your devices, holds their funds separately."
         }
       ],
       "source_sha256": "f9c9c80a36545f414a651549f50085ad86af17adda6db118c02a02d0c01fcf22",
