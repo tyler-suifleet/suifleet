@@ -97,6 +97,18 @@ for (const [n, device] of devices.entries()) {
   for (let remaining=requestCount;remaining>0;remaining-=100) await Promise.all(Array.from({length:Math.min(100,remaining)},()=>fetcher('https://fixture.invalid')));
   const peak = Math.max(...starts.map(t=>starts.filter(s=>s>=t&&s<t+30000).length));
   assert.ok(peak<=86,`public-node request budget exceeded: ${peak}`);
+  assert.ok(starts[59]-starts[0] <= 60*40, 'a fresh tab starts its first 60 reads within a few seconds, not 350 ms apart');
+  assert.ok(starts.every((t,i)=>i===0||t-starts[i-1]>=40), 'starts keep a minimum gap');
+  {
+    // A reload (or second tab) creates a new limiter; the shared log keeps both inside one window.
+    let t = 0; const shared = []; let saved = [];
+    const log = { load: () => saved, save: v => { saved = [...v]; } };
+    const make = () => budgetedFetch(async () => { shared.push(t); return new Response('ok'); }, () => t, async ms => { t += ms; }, log);
+    const first = make(); await Promise.all(Array.from({ length: 80 }, () => first('https://fixture.invalid')));
+    const reloaded = make(); await Promise.all(Array.from({ length: 80 }, () => reloaded('https://fixture.invalid')));
+    const sharedPeak = Math.max(...shared.map(x => shared.filter(y => y >= x && y < x + 30000).length));
+    assert.ok(sharedPeak <= 86, `reloads must share the request window: ${sharedPeak}`);
+  }
   const abort = new AbortController(); abort.abort();
   await assert.rejects(fetcher('https://fixture.invalid',{signal:abort.signal}),/abort/i);
   assert.equal(starts.length,requestCount,'aborted queued requests do not reach transport');
