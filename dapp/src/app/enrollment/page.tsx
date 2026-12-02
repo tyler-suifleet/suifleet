@@ -101,14 +101,9 @@ export default function EnrollmentPage() {
   return (
     <div className="space-y-4 max-w-5xl text-sm">
       <PageHeader title="Enrollment" subtitle="Add devices by serial number. Each device enrolls itself with a one-time credential file; no addresses to copy." />
+      <p className="text-gray-700">Create a batch, add devices by serial number, download their credential file, then approve once in your wallet. Each device then enrolls itself and appears under Devices.</p>
       <details className="rounded border border-gray-200 bg-white px-4 py-2">
-        <summary className="cursor-pointer font-medium">How device enrollment works</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-gray-700">
-          <li>Choose or create an enrollment batch.</li>
-          <li>Add devices by serial number and download their credential file.</li>
-          <li>Register the credentials with one wallet approval.</li>
-          <li>Give each device its own folder from the file; it enrolls itself and appears under Devices.</li>
-        </ol>
+        <summary className="cursor-pointer font-medium">Device setup (for installers)</summary>
         <div className="mt-3"><DeviceClientHelp variant="enroll" /></div>
       </details>
       {fleet && <CapacityNotice active={fleet.activeDevices} limit={fleet.deviceLimit} />}
@@ -343,9 +338,9 @@ function JobPanel({ policy, operator, freeSlots, onError, onFailure }: { policy:
         <div className="flex flex-wrap gap-2" data-testid="status-counts">
           {(Object.keys(STATUS_LABEL) as EntryStatus[]).filter((s) => counts[s]).map((s) =>
             <span key={s} className="px-2 py-0.5 rounded bg-gray-100">{STATUS_LABEL[s]}: {counts[s]}</span>)}
-          {!views.length && <span className="text-gray-400">{chain.isLoading ? "Reading chain…" : "No devices added yet."}</span>}
+          {!views.length && <span className="text-gray-400">{chain.isLoading ? "Loading…" : "No devices added yet."}</span>}
         </div>
-        {chain.error && <p role="alert" className="text-red-700">Chain read failed: {(chain.error as Error).message}</p>}
+        {chain.error && <p role="alert" className="text-red-700">Could not load enrollment status. Refresh to try again.</p>}
         {accepting && steps.some((s) => s.kind === "claims") && <p className="text-amber-700">This batch is {accepting}: devices cannot enroll and credentials cannot be registered until you change its limits.</p>}
         {quotaShort > 0 && <p className="text-amber-700">This batch allows {quotaShort} fewer enrollments than you have added; raise its quota.</p>}
         {progress && <div role="status" className="text-[#2e6fb0]">{progress.label} (transaction {progress.step} of {progress.total}){progress.phase === "wallet" ? " · approve in your wallet" : progress.phase === "confirming" ? " · confirming" : ""}</div>}
@@ -361,7 +356,7 @@ function JobPanel({ policy, operator, freeSlots, onError, onFailure }: { policy:
           {!!counts.withdrawn && <button className={button} disabled={!!progress} onClick={reRegisterWithdrawn}>Re-register withdrawn claims</button>}
         </div>
         {!!(counts.complete || counts.binding) && <div className="flex flex-wrap gap-2 items-end border-t pt-3">
-          <span className="text-gray-500">Devices pay a little gas for each status report. Send each enrolled device:</span>
+          <span className="text-gray-500">Devices pay a small network fee for each status report. Send each enrolled device:</span>
           <label>SUI per device <input value={deviceGas} onChange={(e) => setDeviceGas(e.target.value)} className={`${input} w-20 ml-1`} /></label>
           <button className={button} disabled={!!progress} onClick={fundDevices}>Fund enrolled devices</button>
         </div>}
@@ -505,8 +500,8 @@ function AddReservations({ job, policy, slotsLeft, devices, groups, inventory, o
           </div>}
           <details>
             <summary className="cursor-pointer text-gray-500">Advanced</summary>
-            <label className="mt-2 block">Enrollment gas per device (SUI) <input aria-label="Enrollment gas per claim" value={fund} onChange={(e) => setFund(e.target.value)} className={`${input} w-20 ml-1`} />
-              <span className="text-gray-500"> pays only for the device&apos;s enrollment transaction.</span></label>
+            <label className="mt-2 block">Enrollment fee per device (SUI) <input aria-label="Enrollment gas per claim" value={fund} onChange={(e) => setFund(e.target.value)} className={`${input} w-20 ml-1`} />
+              <span className="text-gray-500"> covers only the device&apos;s enrollment.</span></label>
             <label className="mt-2 block text-sm">
               Batch configuration template (optional)
               <textarea className={`${input} mt-1 block w-full font-mono`} rows={4} value={configTemplate}
@@ -540,7 +535,7 @@ function LostCredentials({ views, busy, onRevoke, onRelease }: { views: EntryVie
     <details className="border-t pt-3" data-testid="lost-credentials">
       <summary className="cursor-pointer font-medium">Lost a credential file?</summary>
       <div className="mt-2 space-y-2">
-        <p className="text-gray-500">A lost file cannot be downloaded again. Revoke each unused claim it contained so nobody can enroll with it, remove the reservation, then reserve the same serial again to download a new file. Devices that already enrolled are unaffected and must not be given new credentials.</p>
+        <p className="text-gray-500">A lost file can’t be downloaded again. Cancel its unused credentials so nobody can use them, then add the same serial numbers again to get a new file. Devices that already enrolled are fine; don’t give them new credentials.</p>
         <label className="block">Serial numbers from the lost file
           <textarea aria-label="Lost credential serials" value={text} onChange={(e) => setText(e.target.value)} rows={2} className={`${input} block w-full font-mono`} placeholder="SN-000123, SN-000124" />
         </label>

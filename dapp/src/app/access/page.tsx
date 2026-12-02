@@ -27,8 +27,8 @@ export default function AccessPage() {
   async function run(build: () => Transaction, done: string) {
     setMessage("");
     try {
-      const result = await execute({ transaction: build() });
-      setMessage(`${done} (${result.digest})`);
+      await execute({ transaction: build() });
+      setMessage(`${done}.`);
       // The fullnode can index the change a few seconds after execution; refresh until the list reflects it.
       const before = JSON.stringify(policies.data ?? null, (_k, v) => typeof v === "bigint" ? v.toString() : v);
       const key = (data: unknown) => JSON.stringify(data ?? null, (_k, v) => typeof v === "bigint" ? v.toString() : v);
@@ -51,7 +51,7 @@ export default function AccessPage() {
     <div className="max-w-3xl space-y-6">
       <PageHeader title="Access policies" subtitle="Choose which devices and accounts can open private software releases. This does not give them permission to publish updates or manage your fleet." />
       <InfoCard title="Control who can open private software"><p>
-        Approve a policy change to give or remove access to private files. Once the access services receive the change, they stop issuing new keys to open the protected files. It cannot erase a file or key someone already received, or uninstall software. If access must change for existing software, publish and deploy a newly encrypted copy.
+        Changes apply from now on. Anyone who already opened a file keeps it, and installed software stays installed. To change who can use software you already sent, publish a new private copy.
       </p></InfoCard>
       <ol className="list-decimal pl-5 text-sm space-y-1">
         <li>Name a policy for the releases you want to protect.</li>
@@ -60,18 +60,18 @@ export default function AccessPage() {
       </ol>
       {!POLICIES_ENABLED && <section role="status" className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 shadow-sm">
         <h2 className="font-semibold">Private releases are not enabled for this fleet</h2>
-        <p className="text-sm">The network configuration currently used by this app does not include private-release permissions. Connecting a different account will not enable them.
-          Existing public OTA releases remain public; creating a policy cannot encrypt them retroactively.</p>
-        <p className="text-sm">Ask your fleet administrator to enable private-release support for this fleet and connect the app to that verified configuration.
-          Do not replace this fleet registry or use public delivery for confidential content.</p>
+        <p className="text-sm">This fleet is not set up for private releases. Connecting a different account will not change that.
+          Releases you already published publicly stay public.</p>
+        <p className="text-sm">Ask your fleet administrator to turn on private releases for this fleet.
+          Until then, don’t publish confidential software.</p>
         <Link className="text-blue-700 underline text-sm" href="/devices">View this fleet’s devices</Link>
       </section>}
       {!account && <p role="status" className="text-sm">Connect your wallet using the wallet control to view policies you administer.
         People receiving access do not need administrator permissions.</p>}
       {POLICIES_ENABLED && !SEAL_SETTINGS && <section role="status" className="border rounded p-4 text-sm">
-        <h2 className="font-semibold">Encryption key servers are not configured</h2>
-        <p>You can manage policies, but confidential uploads are unavailable. Ask your administrator to configure
-          the encryption service for this app. Provider credentials must never be included in browser code.</p>
+        <h2 className="font-semibold">Private uploads are not set up yet</h2>
+        <p>You can manage policies, but you can’t upload private releases yet. Ask your administrator to set up
+          the encryption service.</p>
       </section>}
       {account && POLICIES_ENABLED && <>
         <form className="border rounded p-4 space-y-3" onSubmit={event => {
@@ -97,7 +97,7 @@ export default function AccessPage() {
         {!policies.isPending && !policies.error && policies.data?.length === 0 && <p role="status" className="text-sm">
           No policies administered by this wallet. Create your first named policy above, or connect the account that manages an existing policy.
         </p>}
-        <p role="status" className="text-sm break-words whitespace-pre-wrap">{isPending ? "Waiting for wallet approval and verified transaction effects…" : message}</p>
+        <p role="status" className="text-sm break-words whitespace-pre-wrap">{isPending ? "Waiting for wallet approval…" : message}</p>
         {policies.data?.map(policy => <PolicyCard key={`${account.address}:${policy.objectId}`} policy={policy} pending={isPending} run={run} />)}
       </>}
 
@@ -130,9 +130,8 @@ function PolicyCard({ policy, pending, run }: {
   return (
     <section aria-label={`Policy ${policy.name}`} className="border border-gray-200 rounded p-4 space-y-4 text-sm min-w-0">
       <h2 className="font-semibold">{policy.name}</h2>
-      <details className="text-xs text-gray-600 break-all"><summary>Policy technical details</summary><p>Object ID: {policy.objectId}</p><p>Key epoch {policy.keyEpoch} · code version {policy.version}</p></details>
-      <h3 className="font-semibold">2. Manage decryption recipients</h3>
-      <p>Device grants require an activated registry key. Group grants follow current membership and delegate recipient selection to the group administrator. Account grants let that address request keys directly.</p>
+      <h3 className="font-semibold">2. Choose who can open these files</h3>
+      <p>Devices must be activated first. Giving a group access covers whoever is in the group. Giving an account access lets that person open the files.</p>
       {entries.map(([s, ids]) => (
         <div key={s}>
           <p className="text-xs text-gray-500 capitalize">{s}s</p>

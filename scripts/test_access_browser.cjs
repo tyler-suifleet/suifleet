@@ -41,7 +41,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     await update({ connected: true });
     assert.equal(await page.getByRole("button", { name: "Create policy" }).count(), 0);
     await visit("missing"); await update({ connected: true });
-    await page.getByRole("heading", { name: "Encryption key servers are not configured" }).waitFor();
+    await page.getByRole("heading", { name: "Private uploads are not set up yet" }).waitFor();
     await page.getByText("No policies administered", { exact: false }).waitFor();
     await update({ state: "loading" }); await page.getByText("Loading policies you administer…").waitFor();
     await update({ state: "error" }); await page.getByRole("button", { name: "Retry policies" }).click();

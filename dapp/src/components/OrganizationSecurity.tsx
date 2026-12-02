@@ -49,8 +49,8 @@ export function OrganizationSecurity() {
     if (panel instanceof HTMLDetailsElement) { panel.open = true; panel.scrollIntoView({ behavior: "smooth", block: "start" }); }
   };
   const presentations: Record<number, { name: string; description: string; target?: string }> = {
-    1: { name: "Multiple signers", description: "Require a chosen number of signatures from independently controlled keys.", target: "security-multisig" },
-    2: { name: "Passkey verification", description: "Add a registered passkey alongside the administrator’s wallet approval.", target: "security-passkeys" },
+    1: { name: "Multiple signers", description: "Require approval from several people before a change goes through.", target: "security-multisig" },
+    2: { name: "Passkey verification", description: "Ask for a passkey in addition to the administrator’s wallet approval.", target: "security-passkeys" },
     4: { name: "Second-person approval", description: "Have another authorized administrator review sensitive changes.", target: "security-second-person" },
     8: { name: "Delay and cancellation", description: "Allow time to review and cancel a sensitive change before it takes effect.", target: "security-delays" },
   };
@@ -62,10 +62,9 @@ export function OrganizationSecurity() {
     <div className={`rounded-2xl border p-5 ${policy.data ? configuredActions ? "border-blue-200 bg-blue-50/60" : "border-slate-200 bg-slate-50" : "border-amber-200 bg-amber-50/50"}`}>
       <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Current protection</p>
       <h3 className="mt-2">{!securitySupported() ? "Security settings unavailable" : policy.isPending ? "Checking organization security…" : policy.error ? "Protection status could not be verified" : !policy.data ? "Security setup needs attention" : configuredActions ? `${configuredActions} of ${SECURITY_ACTIONS.length} actions have extra protection` : "No additional protections enabled"}</h3>
-      <p className="mt-2 max-w-2xl">{!securitySupported() ? "This deployment needs an upgrade before these settings can be verified or managed here." : policy.isPending ? "Reading the saved policy. No security changes are being made." : policy.error ? "Refresh or check your connection before making changes. An unreadable policy does not mean protection is off." : !policy.data ? "This organization uses an older security setup. Migrate it before configuring these protections; its current protection status is not shown here." : "When an action has more than one protection, every requirement must pass. Changes still require the organization’s current authorization."}</p>
-      {policy.data && <details className="mt-4"><summary className="text-xs">Verification details</summary><p className="mt-2 text-xs text-slate-500">Verified policy generation: {policy.data.generation.toString()}.</p></details>}
+      <p className="mt-2 max-w-2xl">{!securitySupported() ? "These settings are not available for your organization yet." : policy.isPending ? "Checking your current settings. Nothing is being changed." : policy.error ? "Refresh or check your connection before making changes. Your protections may still be on." : !policy.data ? "This organization uses an older security setup. Update it before changing these protections." : "When an action has more than one protection, all of them must pass."}</p>
     </div>
-    {[policy.error, timing.error, queue.error].map((e, i) => e && <div role="alert" key={i}><p>Some security information could not be loaded. Refresh before making changes.</p><details className="mt-2"><summary>Connection details</summary><p>{e.message}</p></details></div>)}
+    {[policy.error, timing.error, queue.error].map((e, i) => e && <div role="alert" key={i}><p>Some security information could not be loaded. Refresh before making changes.</p></div>)}
     <div className="grid gap-4 sm:grid-cols-2">
       {SECURITY_FACTORS.map(factor => {
         const view = presentations[factor.bit];
@@ -76,7 +75,7 @@ export function OrganizationSecurity() {
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${count ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{count ? `Configured · ${count} ${count === 1 ? "action" : "actions"}` : !available ? "Unavailable" : policy.data ? "Not enabled" : "Not verified"}</span></div>
           <h3>{view.name}</h3><p className="mt-2 flex-1 text-sm">{view.description}</p>
           {available && view.target ? <button type="button" className="mt-5 self-start" onClick={() => openSetup(view.target!)}>View setup <span aria-hidden="true">→</span></button>
-            : <p className="mt-4 text-xs text-slate-500">{factor.bit === 2 ? "Passkey setup is not available in this deployment." : "A compatible deployment is required to manage this protection."}</p>}
+            : <p className="mt-4 text-xs text-slate-500">{factor.bit === 2 ? "Passkey setup is not available yet." : "This protection is not available yet."}</p>}
         </article>;
       })}
     </div>
@@ -85,39 +84,38 @@ export function OrganizationSecurity() {
       <div className="divide-y divide-slate-100 px-5">{SECURITY_ACTIONS.map((name, i) => <div key={name} className="flex flex-wrap items-start justify-between gap-2 py-4"><span className="font-medium text-slate-800">{name}</span><span className="text-sm text-slate-500">{policy.data!.requirements[i] === 0 ? "No additional protection" : SECURITY_FACTORS.filter(f => (policy.data!.requirements[i] & f.bit) !== 0).map(f => presentations[f.bit].name).join(" + ")}</span></div>)}</div>
     </details>}
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-      <h3>Keep a recovery path</h3><p className="mt-1">Losing required signers or credentials can permanently lock administration. Set up independent recovery access before enabling protections. There is no email or support reset.</p>
+      <h3>Keep a recovery path</h3><p className="mt-1">If you lose the people, keys or passkeys a change needs, you can be locked out for good. Set up a backup administrator first. There is no email or support reset.</p>
     </div>
     <section aria-label="Security changes awaiting review" className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
       <h3>Security changes awaiting review</h3>
-      <p>Any current administrator can cancel a queued action immediately. Pausing a deployment skips the delay; resuming uses the full policy. Execution uses the network clock; the countdown below uses your browser clock and is an estimate.</p>
+      <p>Any administrator can cancel a waiting change right away. The countdown is an estimate.</p>
       <ul className="space-y-3" aria-label="Queued security actions">{queue.data?.map(action => <li className="rounded-xl border border-slate-200 bg-slate-50 p-4" key={action.id}>
         <h3>{action.edit?.operation === "set_security" ? "Change security requirements" : action.edit ? "Change cancellation delays" : "Protected action"}</h3>
         <p className="mt-2">{delayStatus(action, now)}. Expires {new Date(Number(action.expires)).toLocaleString()}.</p>
-        <details className="mt-3"><summary>Request details</summary><p>Request: {action.id}. Proposed by {action.proposer}.</p></details>
         {action.edit && <p>Requested changes: {action.edit.values.map((v, i) => `${SECURITY_ACTIONS[i]}: ${action.edit!.operation === "configure_security_delays" ? `${v / 1000} seconds` : v === 0 ? "Off" : SECURITY_FACTORS.filter(f => (v & f.bit) !== 0).map(f => presentations[f.bit].name).join(" + ")}`).join("; ")}.</p>}
         <div className="mt-3 flex flex-wrap gap-2">{fleet.administrator && <button disabled={mutation.isPending} onClick={() => run(buildCancelSecurityTx(fleet.customerId, action.id))}>Cancel action</button>}
         {fleet.administrator && action.edit && action.proposer === account?.address && <button disabled={mutation.isPending || action.stale || action.readyAt === undefined || now < action.readyAt || now >= action.expires} onClick={() => run(buildExecuteSecurityEditTx(fleet.customerId, action.id, action.edit!))}>Execute action</button>}</div>
-        {!action.edit && <p>This action can be canceled here. Submit execution through the client that queued it.</p>}
+        {!action.edit && <p>You can cancel this change here. To apply it, use the tool that started it.</p>}
       </li>)}</ul>
-      {queue.isSuccess && queue.data.length === 0 && <p className="rounded-xl bg-slate-50 p-4">No queued actions found in available history.</p>}
+      {queue.isSuccess && queue.data.length === 0 && <p className="rounded-xl bg-slate-50 p-4">No changes are waiting.</p>}
       <SecondPersonApprovals />
     </section>
     <details id="security-delays" className={styles.setup}>
       <summary>Delay and cancellation settings<span className="mt-1 block text-xs font-normal text-slate-500">Configure review windows for sensitive changes</span></summary>
       <div className={`${styles.setupBody} space-y-5`}>
-        {!delaySupported() && <p>Delay and cancellation settings are unavailable on this deployment.</p>}
+        {!delaySupported() && <p>Delay and cancellation settings are not available yet.</p>}
         {policy.data && timing.isSuccess && fleet.administrator && <DelaySettings key={`${fleet.customerId}:${policy.data.generation}`} requirements={policy.data.requirements} delays={timing.data ?? undefined} busy={mutation.isPending} submit={submit}/>}
       </div>
     </details>
     <details id="security-second-person" className={styles.setup}>
       <summary>Second-person approval<span className="mt-1 block text-xs font-normal text-slate-500">Configure independent approval</span></summary>
       <div className={`${styles.setupBody} space-y-6`}>
-        {(AVAILABLE_SECURITY_FACTORS & 4) === 0 && <p>Second-person approval settings are unavailable on this deployment.</p>}
+        {(AVAILABLE_SECURITY_FACTORS & 4) === 0 && <p>Second-person approval settings are not available yet.</p>}
         <SecondPersonSetup key={fleet.customerId} />
       </div>
     </details>
     <details id="security-passkeys" className={styles.setup}>
-      <summary>Passkey verification<span className="mt-1 block text-xs font-normal text-slate-500">Enroll credentials and manage passkey protection</span></summary>
+      <summary>Passkey verification<span className="mt-1 block text-xs font-normal text-slate-500">Add passkeys and turn passkey checks on or off</span></summary>
       <div className={`${styles.setupBody} space-y-5`}>
         {!passkeySupported() && <p>Passkey setup is not available in this deployment.</p>}
         <PasskeySettings />
@@ -125,13 +123,10 @@ export function OrganizationSecurity() {
       </div>
     </details>
     <details id="security-multisig" className={styles.setup}>
-      <summary>Advanced multi-signature tools<span className="mt-1 block text-xs font-normal text-slate-500">Manage signing members and collect transaction signatures</span></summary>
+      <summary>Advanced multi-signature tools<span className="mt-1 block text-xs font-normal text-slate-500">Set up several approvers and collect their approvals</span></summary>
       <div className={styles.setupBody}><MultisigAdministrator key={fleet.customerId} customerId={fleet.customerId}/></div>
     </details>
-    <details className="px-1 text-sm"><summary>How organization protections work</summary>
-      <div className="mt-3 space-y-3"><p>Protected organizations keep publishers and fleet capabilities in organization custody. Generic capability loans are unavailable while protection is enabled. Transferring an organization requires recipient confirmation.</p>
-      <p>Disabling protection or lowering delays requires the currently effective protections and cancellation window. A canceled or invalidated action must be queued again.</p></div>
-    </details>
+    <p className="px-1 text-sm">Turning off a protection or shortening a delay must first pass the protections already on. A canceled change has to be requested again.</p>
     {error && <p role="alert">{error}</p>}
   </section>;
 }
@@ -142,7 +137,7 @@ function DelaySettings({ requirements, delays, busy, submit }: { requirements: n
   const [error, setError] = useState("");
   const queued = requirements.some(v => v !== 0);
   return <fieldset disabled={busy} className="space-y-4"><legend className="mb-2">Review windows</legend>
-    <p>Configure each class from 1 second to 6 days. Save delays before enabling protection. Settings changes wait for the longest currently enabled class. Queue entries expire after seven days.</p>
+    <p>Set each delay from 1 second to 6 days. Save delays before turning on protection. Waiting changes expire after seven days.</p>
     {SECURITY_ACTIONS.map((name, i) => <div key={name} className="grid items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[minmax(0,1fr)_160px]"><label className="flex items-center gap-3"><input type="checkbox" checked={!!(masks[i] & 8)} disabled={!delays} onChange={e => setMasks(masks.map((v, j) => j === i ? e.target.checked ? v | 8 : v & 7 : v))}/> {name}</label> <label className="block text-xs">Delay in seconds <input className="block w-full" type="number" min="1" max="518400" step="1" value={seconds[i]} onChange={e => setSeconds(seconds.map((v, j) => j === i ? e.target.value : v))}/></label></div>)}
     <button onClick={() => { try { setError(""); const values = validateDelays(seconds.map(v => Number(v) * 1000)); void submit({ operation: "configure_security_delays", values }); } catch (e) { setError((e as Error).message); } }}>{queued ? "Queue delay changes" : "Save delays"}</button>
     <button disabled={!delays} onClick={() => submit({ operation: "set_security", values: masks })}>{queued ? "Queue protection changes" : "Save protection choices"}</button>
