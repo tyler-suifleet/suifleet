@@ -130,7 +130,7 @@ function Billing() {
       </div>
       {current.error && <p role="alert" className="px-6">Subscription status unavailable: {current.error.message}</p>}
       {activeLimit !== undefined && activeCount !== undefined && <div className="px-6">
-        <div className="flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700">Devices in use</span><span className="text-slate-600"><b className="text-slate-900">{activeCount.toString()}</b> of {activeLimit.toString()}{due && sub && BigInt(sub.account.device_limit) > activeLimit && <> · {sub.account.device_limit} after activation</>}</span></div>
+        <div className="flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700" title="Devices activated in your fleets, out of how many your plan covers">Devices on your plan</span><span className="text-slate-600"><b className="text-slate-900">{activeCount.toString()}</b> of {activeLimit.toString()}{due && sub && BigInt(sub.account.device_limit) > activeLimit && <> · {sub.account.device_limit} after activation</>}</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Device slots in use" aria-valuemin={0} aria-valuemax={Number(activeLimit)} aria-valuenow={Number(activeCount)}>
           <div className="h-full rounded-full bg-[#4DA2FF]" style={{ width: `${activeLimit > BigInt(0) ? Math.min(100, Number(activeCount * BigInt(100) / activeLimit)) : 0}%` }} />
         </div>
