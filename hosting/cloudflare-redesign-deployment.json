@@ -363,6 +363,24 @@
     "https://app.suifleet.io/billing/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "Faster Data page (batched index/record reads, shared chain proofs, sliding public-RPC window) and upload sizes",
+   "source_revision": "d1934c25fb762abed448ba56a98abb4ddd4da2bd",
+   "release_sha256": {
+    "app": "3d473df4a366574c77dc41cb0811029413a4daf8152f1571b96845d1f17e0534"
+   },
+   "deployments": {
+    "app": "https://b086ca02.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
