@@ -187,6 +187,26 @@
     "https://app.suifleet.io/data/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "app",
+   "change": "Organization name asked at creation, fleet rename in Fleet settings, look-alike fleets labelled with founding wallet and device count",
+   "source_revision": "5a1b9d84e355910a0663faf8aa7aea486a899116",
+   "release_sha256": {
+    "app": "26a269b58ef31d53f04adc5d8d9e5d31029ff1e72c66dfdebca18340d8ff8d63"
+   },
+   "deployments": {
+    "app": "https://1fab26d9.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/devices/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
