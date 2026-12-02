@@ -836,4 +836,38 @@ module fleet_data::fleet_data_tests {
     #[test, expected_failure(abort_code=fleet_data::EUnexpired)]
     fun prune_opaque_batch_refuses_early_reclaim() { opaque_items_reclaim(4) }
 
+
+    #[test]
+    fun anchoring_prunes_expired_entries_whose_blob_is_gone_oldest_first() {
+        let (mut s, mut system) = setup(); policy(&mut s, 0, 3);
+        let a = stream_upload(&mut s, &mut system, 0, 900);
+        anchor(&mut s, a, 1, 0, DAY);                 // cursor starts at this first anchor
+        let b = stream_upload(&mut s, &mut system, 0, 901);
+        anchor(&mut s, b, 2, 0, 2 * DAY);             // a is still stored: nothing pruned
+        ts::next_tx(&mut s, OWNER);
+        let fleet = ts::take_shared<FleetData>(&s);
+        let mut writer = ts::take_shared<DeviceData>(&s);
+        let budget = ts::take_shared<FleetBudget>(&s);
+        let cap = ts::take_from_address<BudgetOwnerCap>(&s, OWNER);
+        let mut storage = ts::take_shared<FleetStorage>(&s);
+        assert!(fleet_data::sweep_cursor(&writer) == option::some(0));
+        assert!(fleet_data::has_anchor(&writer, 0) && fleet_data::has_anchor(&writer, 1));
+        // An expired entry whose blob is still held is never pruned.
+        fleet_data::sweep_anchors_at_epoch_for_testing(&fleet, &mut writer, &storage, 3, 2);
+        assert!(fleet_data::has_anchor(&writer, 0) && fleet_data::sweep_cursor(&writer) == option::some(0));
+        // Once fleet storage burned a's blob, its index entry goes; b (held) stops the sweep.
+        fleet_data::burn_at_epoch_for_testing(&fleet, &budget, &cap, &mut storage, 3, vector[a]);
+        fleet_data::sweep_anchors_at_epoch_for_testing(&fleet, &mut writer, &storage, 3, 2);
+        assert!(!fleet_data::has_anchor(&writer, 0) && fleet_data::has_anchor(&writer, 1));
+        assert!(fleet_data::sweep_cursor(&writer) == option::some(1));
+        // Unexpired entries are kept even without their blob.
+        fleet_data::burn_at_epoch_for_testing(&fleet, &budget, &cap, &mut storage, 3, vector[b]);
+        fleet_data::sweep_anchors_at_epoch_for_testing(&fleet, &mut writer, &storage, 2, 2);
+        assert!(fleet_data::has_anchor(&writer, 1));
+        fleet_data::sweep_anchors_at_epoch_for_testing(&fleet, &mut writer, &storage, 3, 2);
+        assert!(!fleet_data::has_anchor(&writer, 1) && fleet_data::sweep_cursor(&writer) == option::some(2));
+        assert!(fleet_data::anchor_count(&writer) == 2);
+        ts::return_shared(fleet); ts::return_shared(writer); ts::return_shared(budget); ts::return_shared(storage);
+        ts::return_to_address(OWNER, cap); destroy(system); ts::end(s);
+    }
 }
