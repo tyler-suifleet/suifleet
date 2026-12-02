@@ -954,3 +954,4 @@ test-fleet-reporting:
 	$(RUN) node scripts/test_fleet_reporting.cjs
 	$(RUN) node scripts/test_evaluation_report_signer.cjs
 	$(RUN) env CHROME_EXECUTABLE=$${CHROME_EXECUTABLE:-/opt/chrome-headless-shell/chrome-headless-shell} node scripts/test_fleet_reporting_browser.cjs
+	$(RUN) env CHROME_EXECUTABLE=$${CHROME_EXECUTABLE:-/opt/chrome-headless-shell/chrome-headless-shell} node scripts/test_fleet_reporting_unset_browser.cjs
