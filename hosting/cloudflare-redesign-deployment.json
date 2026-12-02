@@ -227,6 +227,26 @@
     "https://app.suifleet.io/settings/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "app",
+   "change": "Data page as a compact table with per-row info; fleet menu shows the fleet name without a redundant organization prefix",
+   "source_revision": "f65305bb687622af85b67a68d5a7b97bcdab887c",
+   "release_sha256": {
+    "app": "0fc65043216ebe200662f70c536a6e39b34c76ef7ceb07f049dd939333b8e647"
+   },
+   "deployments": {
+    "app": "https://a838d0cd.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
