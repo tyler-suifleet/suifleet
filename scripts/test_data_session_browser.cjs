@@ -51,7 +51,7 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
 
     await waitText("granted support account");
     await openButton.waitFor();
-    await page.getByText("Storage details", { exact: true }).click();
+    await page.getByRole("button", { name: "Storage details" }).first().click();
     await waitText("Originally purchased through storage period (Walrus epoch) 100");
 
     // A read completed within its session renders, including an out-of-range timestamp shown raw.

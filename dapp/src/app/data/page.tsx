@@ -3,7 +3,7 @@
 // diagnostics, crash reports and files. Items stay encrypted until opened;
 // opening verifies the device signature and decrypts under a five-minute
 // signed Seal session, and every plaintext is discarded with that session.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { SessionKey } from '@mysten/seal';
 import { normalizeSuiAddress as id } from '@mysten/sui/utils';
@@ -44,7 +44,7 @@ const button='rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity
  * every read shares the tab's paced request budget with the upload list. */
 function Lazy({summary,children}:{summary:string;children:ReactNode}) {
   const [shown,setShown]=useState(false);
-  return <details className={card} onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)setShown(true);}}><summary className="cursor-pointer text-sm font-medium">{summary}</summary>{shown&&children}</details>;
+  return <details className="px-4 py-2" onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)setShown(true);}}><summary className="cursor-pointer font-medium">{summary}</summary>{shown&&<div className="mt-2">{children}</div>}</details>;
 }
 
 export default function FleetDataPage() {
@@ -262,78 +262,93 @@ export default function FleetDataPage() {
   const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
   const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
   const filtered=!!(device||kind||search.trim());
+  const [info,setInfo]=useState<string>();
   const preview=openedFile?.item.file?textPreview(openedFile.bytes,openedFile.item.file.value.content_type):undefined;
 
-  return <div className="space-y-4">
-    <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Everything is encrypted; opening an item verifies the device's signature and decrypts it in this browser." />
+  const th='px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500';
+  const td='px-3 py-1.5 align-middle';
+  const linkButton='text-sky-700 hover:underline disabled:text-slate-400 disabled:no-underline';
+  const when=(ms:number)=>ms?new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
+  return <div className="space-y-3">
+    <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
     {!DATA_CONFIG ? <ReportingReadiness /> : !account ? <p className={card}>Connect a wallet to see this fleet&apos;s uploads.</p> : <>
-      <section className={`${card} flex flex-wrap items-end gap-3`} aria-label="Upload filters">
-        <label className="text-sm">Device <select className="ml-1 rounded border px-2 py-1" value={device} onChange={e=>setDevice(e.target.value)}><option value="">All devices</option>{deviceOptions.map(d=><option key={d} value={d}>{nameOf(d)}</option>)}</select></label>
-        {more && <button className={button} onClick={()=>void loadMore()}>Load more devices</button>}
-        <label className="text-sm">Type <select className="ml-1 rounded border px-2 py-1" value={kind} onChange={e=>setKind(e.target.value as ''|UploadKind)}><option value="">All types</option><option value="logs">Logs</option><option value="diagnostics">Diagnostics</option><option value="crash">Crash reports</option><option value="file">Files</option></select></label>
-        <input aria-label="Filter uploads" placeholder="Filter by device, type or file name" className="min-w-[16rem] flex-1 rounded border px-2 py-1 text-sm" maxLength={256} value={search} onChange={e=>setSearch(e.target.value)} />
-        <span className="ml-auto flex flex-col items-end gap-1">
-          <button className={button} disabled={!device || isPending || !canRead} onClick={()=>void diagnostics()}>Request diagnostics</button>
-          {!device && canRead && <span className="text-xs text-slate-500">Choose a device to request diagnostics.</span>}
-        </span>
-      </section>
-      {message && <p role="status" className="text-sm">{message}</p>}
-      {!SEAL_SETTINGS && <p className="text-sm">An administrator needs to set up the encryption service before you can open private archives.</p>}
-      {device && latest && canRead && <button className={button} disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(latest)}>Open current shadow documents</button>}
-      <section className={card} aria-label="Uploads">
-        {(loading || fileBusy) && !items.length && <p role="status" className="text-sm text-slate-600">Loading uploads…</p>}
-        <ul className="divide-y divide-slate-100">
-          {waiting.map(r=><li key={`waiting-${r.device}`} className="flex flex-wrap items-center gap-3 py-2 text-sm text-slate-600"><span className="w-40 truncate font-medium">{nameOf(r.device)}</span><span className="w-28">Diagnostics</span><span>Requested {new Date(r.atMs).toLocaleTimeString()} · waiting for the device to upload…</span></li>)}
-          {items.map(item=><li key={item.id} className="py-2">
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="w-40 truncate font-medium" title={item.device}>{nameOf(item.device)}</span>
-              <span className="w-28">{KIND_LABEL[item.kind]}</span>
-              <span className="w-48 text-slate-600">{item.atMs?new Date(item.atMs).toLocaleString():'Time unavailable'}</span>
-              <span className="flex-1 truncate text-slate-600">{item.file?`${item.file.value.key || item.file.value.stream} · ${formatBytes(item.file.value.total_size)}${item.file.value.chunks>1&&!uploadComplete(item)?` · ${item.parts!.length} of ${item.file.value.chunks} parts loaded`:''}`:''}</span>
-              <button className={button} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${item.atMs?new Date(item.atMs).toLocaleString():''}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>
-            </div>
-            {item.archive && <details className="mt-1 text-xs text-slate-500"><summary>Storage details</summary><p>Originally purchased through storage period (Walrus epoch) {item.archive.anchor.end_epoch}. Availability is verified when opened; this original period does not establish current renewal or availability.</p></details>}
-            {item.archive && opened && archiveId(opened)===item.id && archive && <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3">
-              <ShadowDocuments view={shadowDocumentsView(archive,opened.index,counts[opened.device] ?? 0)} index={opened.index} />
-              <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close} />
-            </div>}
-            {openedFile && openedFile.item.id===item.id && <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3 text-sm" aria-label="Verified data">
-              <p>Verified {openedFile.complete?'file':'part'} · {formatBytes(openedFile.bytes.length)} · {openedFile.item.file!.value.content_type}</p>
-              {preview!==undefined?<pre className="max-h-96 overflow-auto whitespace-pre-wrap" data-testid="data-preview">{preview}</pre>:<p>No preview for this file type or size. Download it instead.</p>}
-              <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button><button className={button} onClick={discardFile}>Close and discard</button></div>
-              <details><summary className="cursor-pointer">Share or export</summary><div className="mt-2 space-y-3">
-                {files.owner && <fieldset className="space-y-1"><legend className="font-medium">Share with another account</legend>
-                  <label>Account address <input className="ml-1 rounded border px-2 py-1" value={reader} maxLength={66} onChange={e=>setReader(e.target.value)} /></label>
-                  <label className="ml-3"><input type="checkbox" checked={wholeDevice} onChange={e=>setWholeDevice(e.target.checked)} /> Everything from this device</label>
-                  <p className="text-xs">{wholeDevice?'Access to all of this device’s files':`Access to the “${openedFile.item.file!.value.stream}” stream`}. Revoking can&apos;t recall anything already opened.</p>
-                  <button className={button} onClick={()=>void shareFile(true)}>Grant access</button> <button className={button} onClick={()=>void shareFile(false)}>Revoke access</button>
-                </fieldset>}
-                <fieldset className="space-y-1"><legend className="font-medium">Export to your storage</legend>
-                  <p className="text-xs">Sends the verified file with an HTTPS PUT to a presigned S3-compatible or HTTP URL (CORS must allow this site). Credentials stay in this tab&apos;s memory only.</p>
-                  <label>Upload URL <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportUrl} onChange={e=>setExportUrl(e.target.value)} /></label>
-                  <label className="ml-3">Bearer token (optional) <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportToken} onChange={e=>setExportToken(e.target.value)} /></label>
-                  <button className={button} disabled={!exportUrl} onClick={()=>void exportFile()}>Export</button>
-                </fieldset>
-              </div></details>
-            </div>}
-          </li>)}
-        </ul>
-        {!items.length && !waiting.length && loaded && (filtered || (!loading && !fileBusy)) && <p className="text-sm text-slate-600">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Uploads">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-sm" aria-label="Upload filters">
+          <input aria-label="Filter uploads" placeholder="Find uploads by device, type or file name" className="min-w-[14rem] flex-1 rounded border border-slate-300 px-2 py-1" maxLength={256} value={search} onChange={e=>setSearch(e.target.value)} />
+          <select aria-label="Device" className="rounded border border-slate-300 px-2 py-1" value={device} onChange={e=>setDevice(e.target.value)}><option value="">All devices</option>{deviceOptions.map(d=><option key={d} value={d}>{nameOf(d)}</option>)}</select>
+          {more && <button className={button} onClick={()=>void loadMore()}>Load more devices</button>}
+          <select aria-label="Type" className="rounded border border-slate-300 px-2 py-1" value={kind} onChange={e=>setKind(e.target.value as ''|UploadKind)}><option value="">All types</option><option value="logs">Logs</option><option value="diagnostics">Diagnostics</option><option value="crash">Crash reports</option><option value="file">Files</option></select>
+          <button className={button} title={device?undefined:'Choose a device first'} disabled={!device || isPending || !canRead} onClick={()=>void diagnostics()}>Request diagnostics</button>
+          {device && latest && canRead && <button className={button} disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(latest)}>Open current shadow documents</button>}
+        </div>
+        {message && <p role="status" className="border-b border-slate-100 px-3 py-2 text-sm">{message}</p>}
+        {!SEAL_SETTINGS && <p className="border-b border-slate-100 px-3 py-2 text-sm">An administrator needs to set up the encryption service before you can open private archives.</p>}
+        <table className="w-full text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50"><tr><th className={th}>Name</th><th className={th}>Type</th><th className={th}>Device</th><th className={th}>Uploaded</th><th className={`${th} text-right`}>Size</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Diagnostics</td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
+            {items.map(item=><Fragment key={item.id}>
+              <tr className="hover:bg-slate-50">
+                <td className={`${td} max-w-[18rem] truncate font-medium text-slate-900`} title={item.file?item.file.value.key:undefined}>{item.file?(item.file.value.key || item.file.value.stream):`${KIND_LABEL[item.kind]} #${item.archive!.index}`}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
+                <td className={td}>{KIND_LABEL[item.kind]}</td>
+                <td className={`${td} max-w-[12rem] truncate`} title={item.device}>{nameOf(item.device)}</td>
+                <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>
+                <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):'—'}</td>
+                <td className={`${td} whitespace-nowrap text-right`}>
+                  <button className={linkButton} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>
+                  <button className="ml-3 text-slate-400 hover:text-slate-700" aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}>ⓘ</button>
+                </td>
+              </tr>
+              {info===item.id && <tr className="bg-slate-50 text-xs text-slate-600"><td className={td} colSpan={6}>
+                {item.archive
+                  ? <>Originally purchased through storage period (Walrus epoch) {item.archive.anchor.end_epoch}. Availability is verified when opened; this original period does not establish current renewal or availability.</>
+                  : <>Stream {item.file!.value.stream} · {item.file!.value.content_type} · upload {item.file!.value.upload} · {item.file!.value.chunks} part{item.file!.value.chunks===1?'':'s'}. Metadata, sizes and the plaintext SHA-256 are public.</>}
+                <span className="ml-1 break-all">Device {item.device}.</span>
+              </td></tr>}
+              {item.archive && opened && archiveId(opened)===item.id && archive && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-3">
+                <ShadowDocuments view={shadowDocumentsView(archive,opened.index,counts[opened.device] ?? 0)} index={opened.index} />
+                <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close} />
+              </div></td></tr>}
+              {openedFile && openedFile.item.id===item.id && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-2" aria-label="Verified data">
+                <p>Verified {openedFile.complete?'file':'part'} · {formatBytes(openedFile.bytes.length)} · {openedFile.item.file!.value.content_type}</p>
+                {preview!==undefined?<pre className="max-h-96 overflow-auto whitespace-pre-wrap" data-testid="data-preview">{preview}</pre>:<p>No preview for this file type or size. Download it instead.</p>}
+                <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button><button className={button} onClick={discardFile}>Close and discard</button></div>
+                <details><summary className="cursor-pointer">Share or export</summary><div className="mt-2 space-y-3">
+                  {files.owner && <fieldset className="space-y-1"><legend className="font-medium">Share with another account</legend>
+                    <label>Account address <input className="ml-1 rounded border px-2 py-1" value={reader} maxLength={66} onChange={e=>setReader(e.target.value)} /></label>
+                    <label className="ml-3"><input type="checkbox" checked={wholeDevice} onChange={e=>setWholeDevice(e.target.checked)} /> Everything from this device</label>
+                    <p className="text-xs">{wholeDevice?'Access to all of this device’s files':`Access to the “${openedFile.item.file!.value.stream}” stream`}. Revoking can&apos;t recall anything already opened.</p>
+                    <button className={button} onClick={()=>void shareFile(true)}>Grant access</button> <button className={button} onClick={()=>void shareFile(false)}>Revoke access</button>
+                  </fieldset>}
+                  <fieldset className="space-y-1"><legend className="font-medium">Export to your storage</legend>
+                    <p className="text-xs">Sends the verified file with an HTTPS PUT to a presigned S3-compatible or HTTP URL (CORS must allow this site). Credentials stay in this tab&apos;s memory only.</p>
+                    <label>Upload URL <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportUrl} onChange={e=>setExportUrl(e.target.value)} /></label>
+                    <label className="ml-3">Bearer token (optional) <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportToken} onChange={e=>setExportToken(e.target.value)} /></label>
+                    <button className={button} disabled={!exportUrl} onClick={()=>void exportFile()}>Export</button>
+                  </fieldset>
+                </div></details>
+              </div></td></tr>}
+            </Fragment>)}
+          </tbody>
+        </table>
+        {(loading || fileBusy) && !items.length && <p role="status" className="px-3 py-3 text-sm text-slate-600">Loading uploads…</p>}
+        {!items.length && !waiting.length && loaded && (filtered || (!loading && !fileBusy)) && <p className="px-3 py-3 text-sm text-slate-600">
           {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : 'No uploads yet. Devices upload logs on their schedule once reporting is set up; use Request diagnostics to ask a device for a bundle now.'}
         </p>}
-        {fileNote && <p className="mt-2 text-xs text-slate-500">{fileNote}</p>}
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-          {fileMore && <button className={button} disabled={fileBusy} onClick={()=>void loadFiles(4)}>{fileBusy?'Loading…':'Load older files'}</button>}
-          {!device && fleetDevices.length>LISTED_DEVICES && <span>Logs and diagnostics are listed for the first {LISTED_DEVICES} devices; choose a device to see any other.</span>}
-          <span>Up to 32 recent logs and diagnostics per device are listed.</span>
+        <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
+          <span>{items.length} item{items.length===1?'':'s'}</span>
+          {fileMore && <button className={linkButton} disabled={fileBusy} onClick={()=>void loadFiles(4)}>{fileBusy?'Loading older files…':'Load older files'}</button>}
+          {fileNote && <span>{fileNote}</span>}
+          {!device && fleetDevices.length>LISTED_DEVICES && <span>Logs are listed for the first {LISTED_DEVICES} devices; choose a device to see any other.</span>}
+          <span className="ml-auto">Newest 32 logs and diagnostics per device</span>
         </div>
       </section>
       <p data-testid="archive-role" className="text-xs text-slate-500">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
-      <section className="space-y-2">
+      <section className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
         <Lazy summary="Storage usage this month"><DataUsage /></Lazy>
         <Lazy summary="How long uploads are kept"><StreamRetentionPanel /></Lazy>
         <Lazy summary="Setting up device logs"><ReportingHelp /></Lazy>
-        {canRead && <details className={card}><summary className="cursor-pointer text-sm font-medium">Who opened data in this session</summary>
+        {canRead && <details className="px-4 py-2"><summary className="cursor-pointer font-medium">Who opened data in this session</summary>
           <AccessRecord entries={access} />
           {DATA_CONFIG?.compactHistoryOrigin && <p className="mt-2 text-xs">Older archive links appear as you open their newer archive. History reads verify at most 64 links from the current root; expired or missing predecessors are unavailable.</p>}
         </details>}
