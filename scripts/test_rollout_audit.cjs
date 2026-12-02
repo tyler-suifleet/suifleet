@@ -46,7 +46,8 @@ const field = revision => ({ $kind: 'DynamicField', name: { type: type('Decision
   const { renderToStaticMarkup } = appRequire('react-dom/server'), React = appRequire('react');
   const View = load('components/HistoryStatus.tsx').HistoryStatusView;
   const html = renderToStaticMarkup(React.createElement(View, { message: 'Decision history pruned by this connection.' }));
-  assert.match(html, /older history was removed by this connection/); assert.match(html, /settings\/#connection-history/);
+  assert.match(html, /Older activity may not be shown/); assert.doesNotMatch(html.replace(/data-history="[^"]*"/, ""), /<details|connection|checkpoint/);
+  assert.equal(renderToStaticMarkup(React.createElement(View, { message: 'History unavailable on reload: browser storage is full or inaccessible.' })), '', 'internal cache notes stay hidden');
   const cleanup = load('lib/decision-cleanup.ts').decisionCleanupStep;
   const cursorClient = n => ({ async getDynamicField() { return { dynamicField: { value: { type: 'u64', bcs: bcs.u64().serialize(n).toBytes() } } }; } });
   assert.equal(await cleanup(cursorClient(64), deployment), undefined);

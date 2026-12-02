@@ -174,14 +174,9 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
       assert.equal(dateLabels.length, 4);
       for (const text of dateLabels) assert.doesNotMatch(text, /\bms\b|_|millisecond/i, `date label ${text}`);
       await page.getByRole('button',{name:'Edit schedule / notice'}).click();
-      const disclosure=page.locator('footer > details');
-      assert.equal(await disclosure.getAttribute('open'),null);
-      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),false);
-      const summary=disclosure.locator('summary').first(); await summary.focus(); await page.keyboard.press('Enter');
-      assert.equal(await page.getByText('An empty list does not mean', {exact:false}).isVisible(),true);
-      const technical=page.getByText('Details for support',{exact:true});
-      await technical.focus(); await page.keyboard.press('Enter');
-      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),true);
+      assert.equal(await page.getByText('Older activity may not be shown.', {exact:false}).isVisible(),true);
+      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).count(),0,'no technical history text');
+      assert.equal(await page.locator('footer details').count(),0,'no dropdown');
       assert.equal(await page.locator('footer [role="alert"]').count(),0);
       assert.equal(await page.getByRole('button',{name:'Unavailable action'}).isDisabled(),true);
       assert.equal(await page.getByText('Healthy',{exact:true}).isVisible(),true);
