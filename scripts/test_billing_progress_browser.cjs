@@ -24,7 +24,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
       assert.doesNotMatch(await page.locator('body').innerText(), /testnet/i, 'no test-network wording');
       const capacity = page.locator('section', { has: page.getByRole('heading', { name: 'Renew or change plan' }) });
       assert.doesNotMatch(await capacity.innerText(), /all-in commercial offer/, 'no internal pricing disclaimer');
-      assert.match(await capacity.innerText(), /your device operating budget is separate/);
+      assert.match(await capacity.innerText(), /Plans cover how many devices you can have/);
       assert.equal(await capacity.getByRole('link', { name: 'Contact', exact: true }).getAttribute('href'), 'https://suifleet.io/contact/');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }

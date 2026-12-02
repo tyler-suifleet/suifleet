@@ -58,6 +58,7 @@ export const TESTNET_WALRUS_PACKAGE_CONFIG = {};
 export const liveArchiveEntries = async (_client,_config,_device,entries) => entries;
 
 export const parseCompactHead = () => { throw Error('This session fixture has no compact history'); };
+export const verifyLogFile = () => { throw Error('This session fixture has no device log files'); };
 
 // The policy panel has its own authority/async tests; this fixture isolates sessions.
 export const StreamRetentionPanel = () => null;

@@ -347,7 +347,7 @@ export default function FleetDataPage() {
         </table>
         {(loading || fileBusy) && !items.length && <p role="status" className="px-3 py-3 text-sm text-slate-600">Loading uploads…</p>}
         {!items.length && !waiting.length && loaded && (filtered || (!loading && !fileBusy)) && <p className="px-3 py-3 text-sm text-slate-600">
-          {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : <>No uploads yet. Turn on device logs in <a className="underline" href="/settings/#reporting">Fleet settings → Device reporting</a>, or use Request diagnostics to ask a device for one now.</>}
+          {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : <>No uploads yet. Turn on device logs in <a className="underline" href="/settings/#reporting">Settings → Device reporting</a>, or use Request diagnostics to ask a device for one now.</>}
         </p>}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
           <span>{items.length} item{items.length===1?'':'s'}</span>

@@ -33,7 +33,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
         <StatCard label={healthTile.label} value={dl ? "—" : healthTile.value} hint={dl ? undefined : healthTile.hint} href="/devices" />
         <StatCard label="Device groups" value={gl ? "—" : groups.length} href="/devices" />
-        <StatCard label="Deployments" value={depl ? "—" : deployments.length} href="/updates" />
+        <StatCard label="Updates" value={depl ? "—" : deployments.length} href="/updates" />
         <StatCard label="Active deployments" value={depl ? "—" : admissionTile.active} hint={depl ? undefined : admissionTile.hint} href="/updates" />
       </div>
 
