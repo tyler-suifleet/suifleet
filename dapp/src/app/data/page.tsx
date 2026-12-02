@@ -299,7 +299,7 @@ export default function FleetDataPage() {
                 <td className={td}>{KIND_LABEL[item.kind]}</td>
                 <td className={`${td} max-w-[12rem] truncate`} title={item.device}>{nameOf(item.device)}</td>
                 <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>
-                <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):'—'}</td>
+                <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):item.archive?.size?formatBytes(item.archive.size):'—'}</td>
                 <td className={`${td} whitespace-nowrap text-right`}>
                   {progress?.id===item.id
                     ? <span role="status" className="inline-flex items-center gap-1.5 text-slate-600"><span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />{progress.text}</span>

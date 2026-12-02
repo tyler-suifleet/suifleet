@@ -15,6 +15,7 @@ import { readIdentity } from './telemetry';
 import { FleetStorageBcs } from './fleet-budget';
 import { MAGIC, isEnvelope, type SealSettings } from './seal';
 import { readArchiveQuilt } from './archive-quilt';
+import { batchFields } from './batch-fields';
 import { parseShadowSnapshot, type ShadowSnapshot } from './shadow-documents';
 
 export const BlobRecordBcs = bcs.struct('BlobRecord', { device_id: bcs.option(bcs.Address), blob_id: bcs.u256(), size: bcs.u64(), encoded_size: bcs.u64(), end_epoch: bcs.u32(), uploaded_at_ms: bcs.u64() });
@@ -133,13 +134,25 @@ export async function readAnchorEntries(client: SuiGrpcClient, config: FleetData
   if (compact && (BigInt(compact.index) >= count || BigInt(compact.anchor.seq) > BigInt(writer.batch_seq))) throw Error('Compact archive root sequence mismatch');
   const entries: AnchorEntry[] = [];
   let index = BigInt(start), reads = 0;
+  // Index fields are fetched 50 at a time by their derived IDs (one request instead of one per index);
+  // they are still consumed strictly in order, stopping exactly where a one-by-one walk would.
+  const window = new Map<bigint, Anchor | undefined>();
+  const keyType = `${config.typeOrigin}::fleet_data::AnchorKey`, valueType = `${config.typeOrigin}::fleet_data::Anchor`;
+  const fetchWindow = async (from: bigint) => {
+    const wanted: bigint[] = [];
+    for (let i = from; i < count && wanted.length < 50 && reads + wanted.length < limit + PRUNED_GAP_READS; i++) if (!(compact && i === BigInt(compact.index))) wanted.push(i);
+    if (typeof client.getObjects !== 'function') { for (const i of wanted) window.set(i, await readAnchorField(client, config, writer.id, i)); return; }
+    const values = await batchFields(client, wanted.map(i => ({ parent: writer.id, keyType, key: bcs.struct('AnchorKey', { index: bcs.u64() }).serialize({ index: i }).toBytes(), valueType })));
+    wanted.forEach((i, n) => window.set(i, values[n] ? AnchorBcs.parse(values[n]!) : undefined));
+  };
   for (; index < count && entries.length < limit && reads < limit + PRUNED_GAP_READS; index++, reads++) {
     if (compact && index === BigInt(compact.index)) {
       entries.push({ index: Number(index), anchor: { ...compact.anchor, index: Number(index) } });
       continue;
     }
+    if (!window.has(index)) await fetchWindow(index);
     // Missing: pruned (SF-129) or inside compact history (SF-121), never reused.
-    const anchor = await readAnchorField(client, config, writer.id, index);
+    const anchor = window.get(index);
     if (!anchor) continue;
     const previous = entries[entries.length - 1]?.anchor;
     if (BigInt(anchor.seq) > BigInt(writer.batch_seq) || (previous && BigInt(anchor.seq) <= BigInt(previous.seq))) throw Error('Archive index sequence mismatch');

@@ -3,7 +3,8 @@
 import { logFileStream, type Anchor } from './fleet-bulk';
 import type { DataRow } from './data-browser';
 
-export type ArchiveEntry = { device: string; index: number; anchor: Anchor };
+/** `size`: stored byte length from the fleet's storage record, when known. */
+export type ArchiveEntry = { device: string; index: number; anchor: Anchor; size?: string };
 export type UploadKind = 'logs' | 'diagnostics' | 'crash' | 'file';
 export type UploadItem = {
   id: string; device: string; kind: UploadKind; atMs: number;
