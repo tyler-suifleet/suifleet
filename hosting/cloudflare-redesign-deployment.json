@@ -207,6 +207,26 @@
     "https://app.suifleet.io/devices/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "app",
+   "change": "Data page: one list of logs, diagnostics, crash reports and files with one device/type/text filter; fewer paced chain reads on load",
+   "source_revision": "cbcac43224f460f166eca8a646c2a702a9b04764",
+   "release_sha256": {
+    "app": "0fb10b8333f55315ff6de71478125fcab39ba176777f6e3238f9c3fa921b421d"
+   },
+   "deployments": {
+    "app": "https://5aa3af13.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
