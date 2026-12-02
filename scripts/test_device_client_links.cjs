@@ -59,9 +59,13 @@ for (const unit of ['suifleet.service', 'suifleet-provision.service', 'suifleet-
 }
 console.log('PASS: in-app commands exist in the daemon; both installers print the documented address line');
 
-// 4. Get started, Devices and Enrollment render the help, with links and commands.
+// 4. Get started and Devices render the help, with links and commands; Enrollment
+// links customers to the published setup and enrollment guides instead.
+const enrollment = read('dapp/src/app/enrollment/page.tsx');
+assert.ok(!enrollment.includes('<DeviceClientHelp'), 'enrollment page shows no installer help');
+assert.ok(enrollment.includes('docsUrl("install")') && enrollment.includes('docsUrl("enrollment")'), 'enrollment links the setup and enrollment guides');
 const uses = {
-  'components/FirstRun.tsx': 'address', 'app/devices/page.tsx': 'address', 'app/enrollment/page.tsx': 'enroll',
+  'components/FirstRun.tsx': 'address', 'app/devices/page.tsx': 'address',
 };
 for (const [file, variant] of Object.entries(uses)) {
   const source = read(`dapp/src/${file}`);

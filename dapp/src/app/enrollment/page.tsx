@@ -7,7 +7,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useCurrentClient } from "@mysten/dapp-kit-react";
 import { PageHeader, ConnectionRequired } from "@/components/ui";
-import { DeviceClientHelp, GuideLink } from "@/components/DeviceClientHelp";
+import { GuideLink } from "@/components/DeviceClientHelp";
+import { docsUrl } from "@/lib/device-client";
 import { useDevices } from "@/hooks/useDevices";
 import { useGroups } from "@/hooks/useGroups";
 import { useFleetTransaction, type TransactionPhase } from "@/hooks/useFleetTransaction";
@@ -102,10 +103,7 @@ export default function EnrollmentPage() {
     <div className="space-y-4 max-w-5xl text-sm">
       <PageHeader title="Enrollment" subtitle="Add devices by serial number. Each device enrolls itself with a one-time credential file; no addresses to copy." />
       <p className="text-gray-700">Create a batch, add devices by serial number, download their credential file, then approve once in your wallet. Each device then enrolls itself and appears under Devices.</p>
-      <details className="rounded border border-gray-200 bg-white px-4 py-2">
-        <summary className="cursor-pointer font-medium">Device setup (for installers)</summary>
-        <div className="mt-3"><DeviceClientHelp variant="enroll" /></div>
-      </details>
+      <p className="text-gray-700">Installing SuiFleet on a device? Follow the <a className="text-blue-700 underline" href={docsUrl("install")} target="_blank" rel="noreferrer">device setup guide</a> and <a className="text-blue-700 underline" href={docsUrl("enrollment")} target="_blank" rel="noreferrer">enrollment guide</a>.</p>
       {fleet && <CapacityNotice active={fleet.activeDevices} limit={fleet.deviceLimit} />}
       {error && <p role="alert" className="text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2">{error}</p>}
       <TransactionFeedback feedback={failure.feedback} onDismiss={failure.clear} />
