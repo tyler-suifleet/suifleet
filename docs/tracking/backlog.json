@@ -5953,6 +5953,27 @@
         "Run the offline suite in the merged-only activation snapshot and retain the full checkout export check."
       ],
       "validation": "Run activation-layout and full-checkout publication tests."
+    },
+    {
+      "key": "SF-342",
+      "title": "Restore main pricing and dependency CI checks",
+      "priority": "P0",
+      "area": "infra",
+      "phase": "fleet",
+      "kind": "type:infrastructure",
+      "depends_on": [],
+      "paths": [
+        "scripts/site_pricing.py",
+        "site/src/pages/pricing.html",
+        "site/motion-sample/package-lock.json",
+        "tools/static-hosting/package-lock.json"
+      ],
+      "resources": [],
+      "description": "<!-- suifleet-tracking:SF-342 -->\nMain CI run 46810801993 at 87c2247add7c211b9c57f0789ebd519308297464 failed the generated pricing freshness test and the blocking dependency scan. Restore canonical pricing generation while preserving published copy and prices. Investigate and remediate the reported findings in the isolated video renderer and static-hosting lockfiles with verified fixed versions. Keep the pricing and lockfile changes in separate commits. Run focused pricing, dependency and security checks and publish a Closes-linked PR through the existing coordinator. Keep hosting credentials and production publication out of scope. This repair must be independent of the external hosting acceptance for #640.\n",
+      "acceptance": [
+        "Canonical pricing output is current and blocking dependency findings are remediated."
+      ],
+      "validation": "Run focused pricing tests and dependency/security checks."
     }
   ]
 }
