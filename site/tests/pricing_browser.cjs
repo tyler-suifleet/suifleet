@@ -27,7 +27,7 @@ const { chromium } = require('../../dapp/node_modules/playwright');
       await page.getByText('Hide price estimates', { exact: true }).click();
       assert.equal(await detail.isVisible(), false);
       await page.locator('.price-band').getByRole('link', { name: 'Talk to us' }).click();
-      await page.getByRole('heading', { name: 'Private pilot and quote requests' }).waitFor();
+      await page.getByRole('heading', { name: 'Sales and quotes' }).waitFor();
       assert.equal(await page.locator('main a[href="mailto:hello@suifleet.io"]').count(), 1);
       assert.match(await page.locator('main').innerText(), /provide a written quote/);
       await page.goto('https://pricing.test/privacy/');

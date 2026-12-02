@@ -51,8 +51,32 @@ const {chromium} = require(process.env.SUIFLEET_PLAYWRIGHT_MODULE || '../../dapp
       assert.equal(await lastNav.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=0 && b.right<=innerWidth;}),true,'focused navigation stays reachable on mobile');
       await page.close();
     }
+    // Every page except Docs fits one desktop viewport with no vertical scrolling.
+    // Phones are measured and reported; pages listed in MOBILE_SCROLL may scroll there.
+    const MOBILE_SCROLL = new Set(['/pricing/','/security/','/privacy/','/contact/','/film-preview/']);
+    const fit = async (page,item) => {
+      await page.goto(origin+item.path,{waitUntil:'networkidle'});
+      await page.evaluate(()=>document.fonts.ready);
+      if (await page.locator('[data-guide-player]').count()) await page.waitForFunction(()=>document.body.classList.contains('guide-ready'));
+      return page.evaluate(()=>({height:document.documentElement.scrollHeight,view:innerHeight}));
+    };
+    let fitted=0;
+    for (const [width,height] of [[1280,800],[1440,900],[375,667]]) {
+      const page=await browser.newPage({viewport:{width,height}});
+      page.on('pageerror',error=>errors.push(error.message));
+      page.on('request',req=>{if(new URL(req.url()).origin!==origin)external.push(req.url());});
+      for (const item of config.pages.filter(p=>p.path!=='/docs/')) {
+        const {height:scroll,view}=await fit(page,item);
+        await page.screenshot({path:path.join(shots,`${item.source}-${width}x${height}.png`)});
+        if (width>=1280 || !MOBILE_SCROLL.has(item.path)) {
+          assert.ok(scroll<=view+1,`${item.path} scrolls at ${width}x${height}: ${scroll}px > ${view}px`);
+          fitted++;
+        } else console.log(`note: ${item.path} scrolls on phones at ${width}x${height}: ${scroll}px for ${view}px`);
+      }
+      await page.close();
+    }
     assert.deepEqual(external,[],'third-party resource requests');
     assert.deepEqual(errors,[],'browser runtime errors');
-    console.log(`PASS: ${config.pages.length*3} rendered pages, no overflow, missing images or external requests; screenshots ${shots}`);
+    console.log(`PASS: ${config.pages.length*3} rendered pages, no overflow, missing images or external requests; ${fitted} single-screen page views without vertical scrolling; screenshots ${shots}`);
   } finally { if(browser)await browser.close();await new Promise(resolve=>server.close(resolve)); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
