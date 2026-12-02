@@ -2,7 +2,6 @@ import {bundle} from '@remotion/bundler';
 import {renderMedia,renderStill,selectComposition} from '@remotion/renderer';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs/promises';
-import {availableParallelism} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.dirname(fileURLToPath(import.meta.url)),out=path.resolve(process.argv[2]);
@@ -14,7 +13,7 @@ for(const id of ['Landscape','Portrait']){
  for(const frame of [75,210,330,495,585])await renderStill({...options,composition,frame,output:path.join(out,`${id.toLowerCase()}-${frame}.png`)});
  console.log('Rendered review stills',id);
  if(!process.argv.includes('--stills-only')){
-  await renderMedia({...options,composition,codec:'h264',crf:18,pixelFormat:'yuv420p',audioCodec:'aac',audioBitrate:'160k',concurrency:Math.min(2,availableParallelism()),outputLocation:path.join(out,`${id.toLowerCase()}.mp4`)});
+  await renderMedia({...options,composition,codec:'h264',crf:18,pixelFormat:'yuv420p',audioCodec:'aac',audioBitrate:'160k',concurrency:3,outputLocation:path.join(out,`${id.toLowerCase()}.mp4`)});
   console.log('Rendered real Remotion video',id);
  }
 }
