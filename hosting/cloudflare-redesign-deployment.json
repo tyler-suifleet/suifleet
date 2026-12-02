@@ -247,6 +247,28 @@
     "https://app.suifleet.io/settings/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-01",
+   "scope": "app",
+   "change": "Data page as a compact table with per-row info; fleet menu shows the fleet name without a redundant organization prefix",
+   "source_revision": "905403eec175b2b06277dce342acb3e55c177152",
+   "release_sha256": {
+    "app": "ecbcaad38fa13d592fceb2faa84c2aa560ef03d75c4f1ff4d204e557faed0fbf"
+   },
+   "deployments": {
+    "app": "https://86def3ac.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/budget/",
+    "https://app.suifleet.io/console-release.json"
+   ],
+   "summary": "Remove technical dropdowns across console pages; Data page open progress, Hide and Download"
   }
  ]
 }
