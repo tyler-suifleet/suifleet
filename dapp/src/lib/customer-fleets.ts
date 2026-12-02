@@ -102,7 +102,9 @@ type LabelFleet = Pick<NamedFleet, "id" | "customerId" | "customerName" | "name"
  * wallet ("you" for the connected wallet; the first listed credential, since the creator is
  * inserted first) and the fleet's device count, then the fleet ID if still ambiguous. */
 export function fleetLabel(fleet: LabelFleet, fleets: LabelFleet[], wallet?: string) {
-  const base = (f: LabelFleet) => `${f.customerName} / ${f.name}`;
+  // The organization name only helps when the menu spans differently named organizations.
+  const named = new Set(fleets.map(f => f.customerName)).size > 1;
+  const base = (f: LabelFleet) => named ? `${f.customerName} / ${f.name}` : f.name;
   const twins = fleets.filter(f => base(f) === base(fleet));
   if (twins.length < 2) return base(fleet);
   const detail = (f: LabelFleet) => {

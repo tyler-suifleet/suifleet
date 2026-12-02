@@ -34,7 +34,7 @@ export function FleetName() {
   }
   return <section aria-label="Fleet name" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <h2 className="text-sm font-semibold text-slate-900">Fleet name</h2>
-    <p className="mt-1 text-sm text-slate-600">Shown in the fleet menu as {fleet.customerName} / {fleet.name}. Everyone with access to this organization sees the new name. The organization name ({fleet.customerName}) cannot be changed.</p>
+    <p className="mt-1 text-sm text-slate-600">Shown in the fleet menu as “{fleet.name}”. Everyone with access to this organization sees the new name. The organization name ({fleet.customerName}) cannot be changed.</p>
     <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void save(); }}>
       <label className="text-sm">Fleet name <input className="ml-2 rounded border px-2 py-1" value={name} onChange={e => setName(e.target.value)} required maxLength={80} /></label>
       <button className="rounded border px-3 py-1 text-sm" disabled={isPending || name.trim() === fleet.name}>Rename fleet</button>
