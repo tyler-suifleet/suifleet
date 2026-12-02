@@ -52,7 +52,8 @@ Alerts on the dashboard link to the device's services page.
   256-byte queries and 1,000 shown matches.
 - **Where plaintext lives.** Decrypted records exist only in page memory.
   Nothing is written to web storage or React Query caches. They are discarded
-  when you close the archive, change the account, network or device, or when
+  when you close the archive, open another item, change the account, network
+  or fleet, or when
   the Seal session expires; the search query goes with them, since it may hold
   copied log text. A read is shown only if the same unexpired session that
   decrypted it is still current when it completes; a read that outlives its
@@ -147,67 +148,63 @@ devices and Mainnet remain unrun. They are tracked in
 [SF-087/#159](https://github.com/tyler-suifleet/suifleet/issues/159). The browser
 test uses a fixture wallet, not a manual wallet session.
 
-## Device data browser (SF-140)
+## Device data list (SF-140)
 
-The **Data** navigation entry opens `/data/`. Its fleet-wide generic-data browser
-uses SF139's immutable `ItemKey` index and reviewed `opaque-data.ts` reader.
-Existing logs, diagnostics and shadow documents remain in the per-device archive
-section underneath, with their existing fleet-wide owner/support policy. Scoped
-sharing does **not** retroactively make those archives private per device/stream.
+The **Data** navigation entry opens `/data/`: one list of everything the selected
+fleet's devices uploaded, newest first. It merges log, diagnostics and crash
+archives with generic device files read through SF-139's immutable `ItemKey`
+index and the reviewed `opaque-data.ts` reader. One **Device** filter, a **Type**
+filter (logs, diagnostics, crash reports, files) and a text filter apply to the
+whole list. The text filter matches device names, types and public file
+metadata (key, stream, content type and custom metadata); encrypted contents can
+only be searched after opening, with the log search inside an opened archive.
+`/data/?device=ID` preselects a device. Storage usage, retention settings, setup
+help and the session access record are collapsed below the list.
 
-Choose **Browse fleet data**, then **Load next metadata page**. Each action either
-discovers at most 100 fleet device-index fields or scans at most 32 fields for one
-device (including legacy/non-item fields), with bounded item/anchor verification.
-Devices rotate between pages; a failed device remains pending without preventing
-the next device's read. This is incremental discovery, not a background fleet crawl.
-The visit holds at most 256 devices and 512 chunks; it stops explicitly at these
-limits. Filters apply only to loaded metadata: device, current wallet-visible
-group membership, exact stream, key/content-type substring, inclusion-time range
-and literal metadata search. Missing group reads are unavailable, not evidence
-that a device never belonged to a group. Date inputs use the browser's local time;
-item times are chain inclusion times, not device sampling times. Reload restarts
-the visit; missing/unpublished history is never invented.
+**What loads.** Without a device filter, the page reads the newest 32 archives of
+each of the first 25 fleet devices (the device index is paged with **Load more
+devices**; choosing any device lists its archives). Files load a few bounded
+metadata pages automatically: each page discovers at most 100 fleet
+device-index fields or scans at most 32 fields for one device, with bounded
+item/anchor verification. **Load older files** reads further pages. A visit holds
+at most 256 devices and 512 chunks and stops explicitly at these limits. A device
+whose index cannot be read is reported, not shown as empty. Times are chain
+inclusion times, not device sampling times. Missing or unpublished history is
+never invented. Chunks of one device/stream/upload appear as one row.
 
-Select an item for device/group/stream details, public custom metadata, upload
-geometry and its indexed plaintext SHA-256. Metadata, sizes and unsalted hashes
-are public and permit offline guessing of predictable content. The UI escapes all
-metadata and text; it never renders downloaded HTML. **Decrypt and verify chunk**
-uses a signed five-minute Seal session and fresh deployment/account/network
-checks. Generic readers use the scoped reader policy; a legacy support grant alone
-does not authorize scoped data. Owners use their current budget capability.
-`fetchDataItem` authenticates ciphertext, scope, AAD, device signature, descriptor,
-raw-byte digest and current availability/index before returning original verified
-buffers. No unverified copies enter assembly. **Verify complete upload** requires
-all chunks for the same device/stream/upload to have been loaded; the helper
-rejects missing, duplicate, mixed or altered chunks. Downloads are exact binary
-bytes; complete-upload downloads are labelled separately from chunk downloads.
-Text/JSON previews are at most 32 KiB and require valid UTF-8 (and valid JSON for
-JSON content types). Binary/oversize content remains downloadable without preview.
+**Request diagnostics** sits beside the filters and applies to the chosen device.
+After confirmation the list shows a "waiting for the device" row until that
+device anchors a diagnostics archive.
 
-The owner's **Scoped sharing** controls grant or revoke an exact stream, or all
-streams on the selected device. `setReadGrant` supplies the reviewed transaction;
-`useFleetTransaction` verifies wallet network/account and confirmed successful
-execution effects. Current authority is checked again when submitting, rather
-than trusting a previously displayed owner role. Revocation cannot recall
-plaintext or keys already obtained. Epoch rotation denies older keys, including
-owner reads; device revocation and storage availability limits still apply.
+**Opening a file** uses a signed five-minute Seal session and fresh
+deployment/account/network checks. Generic readers use the scoped reader policy;
+a legacy support grant alone does not authorize scoped data. Owners use their
+current budget capability. `fetchDataItem` authenticates ciphertext, scope, AAD,
+device signature, descriptor, raw-byte digest and current availability/index
+before returning original verified buffers. A multi-chunk upload opens as one
+verified file only when every chunk is loaded (the helper rejects missing,
+duplicate, mixed or altered chunks); otherwise the row says how many parts are
+loaded and opening shows one verified part. Text/JSON previews are at most
+32 KiB of valid UTF-8 (and valid JSON for JSON types); other content is offered
+as an exact binary download. The UI escapes all metadata and text and never
+renders downloaded HTML. Metadata, sizes and unsalted plaintext hashes are public
+and permit offline guessing of predictable content. Scoped sharing does **not**
+retroactively make fleet-wide log archives private per device/stream.
 
-**Export to your storage** sends verified chunks directly from this browser by
-HTTPS PUT to a customer-supplied presigned S3-compatible or HTTP URL. A single
-chunk can use an exact presigned URL. A filtered set (at most 16 chunks / 64 MiB)
-requires a `{name}` URL template, giving every device/batch/item a distinct path;
-the customer must provide a destination authorized for those paths. Configure
-CORS and content-type signing accordingly. Optional bearer credentials and signed
-URLs exist only in component memory; clearing credentials, unmounting, account or
-network changes discard them. Requests omit cookies/referrers, reject redirects,
-and have a 60-second deadline; scope changes abort an active export. A failed set
-may have uploaded earlier chunks; no atomic destination transaction is promised.
-Every exported chunk is freshly fetched/verified. Complete upload assembly is a
-separate download action; exports preserve chunk boundaries.
+An opened file's **Share or export** section offers the owner's sharing controls,
+which grant or revoke an exact stream or all streams on the device. `setReadGrant`
+supplies the transaction; `useFleetTransaction` verifies wallet network/account
+and confirmed successful execution effects. Authority is checked again when
+submitting. Revocation cannot recall plaintext or keys already obtained; epoch
+rotation denies older keys, including owner reads. **Export to your storage**
+sends the verified file from this browser by HTTPS PUT to a customer-supplied
+presigned S3-compatible or HTTP URL (configure CORS for this site). Credentials
+exist only in component memory. Requests omit cookies/referrers, reject redirects
+and have a 60-second deadline.
 
-Decrypted buffers are wiped on discard, account/network/session change and
+Decrypted buffers are wiped on close, account/network/session change and
 unmount, including reads that complete under a discarded scope. Parsed strings
-and copies held by the browser/download destination are subject to garbage
+and copies held by the browser or download destination are subject to garbage
 collection; this is not a promise of complete memory erasure or plaintext recall.
 No application server, indexer or persistent browser credential/plaintext cache is
 introduced. Public fullnodes, Walrus and configured Seal services remain required.
