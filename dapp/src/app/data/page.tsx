@@ -52,7 +52,6 @@ export default function FleetDataPage() {
   const selection = useFleetSelection();
   const client=useCurrentClient(), wallet=useDAppKit(), account=useCurrentAccount();
   const {data:devices=[]}=useDevices(); const {mutateAsync:execute,isPending}=useFleetTransaction();
-  const files=useFleetDataAdapter();
   // Filters
   const [device,setDevice]=useState(''),[kind,setKind]=useState<''|UploadKind>(''),[search,setSearch]=useState('');
   // Archives (logs, diagnostics, crash)
@@ -68,6 +67,8 @@ export default function FleetDataPage() {
   const [openedFile,setOpenedFile]=useState<{item:UploadItem;bytes:Uint8Array;complete:boolean}>();
   const [reader,setReader]=useState(''),[wholeDevice,setWholeDevice]=useState(false),[exportUrl,setExportUrl]=useState(''),[exportToken,setExportToken]=useState('');
   const session=useRef<SessionKey | undefined>(undefined), generation=useRef(0);
+  // Sharing permission is checked after the list loads so it does not delay it.
+  const files=useFleetDataAdapter(loaded);
   const filePlain=useRef<Uint8Array|undefined>(undefined), fileAbort=useRef<AbortController|undefined>(undefined), fileGeneration=useRef(0);
 
   // Archive authority depends on the selected fleet, which loads after the account.
@@ -317,7 +318,7 @@ export default function FleetDataPage() {
             </div>}
           </li>)}
         </ul>
-        {!items.length && !waiting.length && !loading && !fileBusy && loaded && <p className="text-sm text-slate-600">
+        {!items.length && !waiting.length && loaded && (filtered || (!loading && !fileBusy)) && <p className="text-sm text-slate-600">
           {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : 'No uploads yet. Devices upload logs on their schedule once reporting is set up; use Request diagnostics to ask a device for a bundle now.'}
         </p>}
         {fileNote && <p className="mt-2 text-xs text-slate-500">{fileNote}</p>}

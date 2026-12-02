@@ -25,7 +25,7 @@ import type { DataRow } from '@/lib/data-browser';
 
 /** Verified generic device-data reads (SF-139) for the selected fleet: bounded metadata pages,
  * Seal-session decryption and read grants. Each caller gets its own pager and session. */
-export function useFleetDataAdapter(){
+export function useFleetDataAdapter(checkOwner=true){
   const DATA_CONFIG=useFleetDataConfig(),selection=useFleetSelection();
   const client=useCurrentClient(),account=useCurrentAccount(),wallet=useDAppKit(),network=useCurrentNetwork();
   const {data:devices=[]}=useDevices(),{mutateAsync:execute}=useFleetTransaction();
@@ -33,10 +33,15 @@ export function useFleetDataAdapter(){
   const session=useRef<SessionKey|undefined>(undefined),version=useRef(0);
   const scope=`${selection.identity}/${DATA_CONFIG?.fleetId}/${account?.address}/${network}/${expired}`;
   useEffect(()=>{version.current++;session.current=undefined;setOwner(false);
+    return()=>{version.current++;session.current=undefined;};
+  },[client,scope]);
+  // The owner check (customer discovery) only decides whether sharing controls show;
+  // callers may defer it so it does not compete with their first reads.
+  useEffect(()=>{
     let live=true;
-    if(DATA_CONFIG&&account)void authority().then(a=>{if(live)setOwner(a.kind==='owner'||a.kind==='customer');}).catch(()=>{});
-    return()=>{live=false;version.current++;session.current=undefined;};
-  },[client,scope]); // eslint-disable-line react-hooks/exhaustive-deps
+    if(checkOwner&&DATA_CONFIG&&account)void authority().then(a=>{if(live)setOwner(a.kind==='owner'||a.kind==='customer');}).catch(()=>{});
+    return()=>{live=false;};
+  },[client,scope,checkOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{const timer=setInterval(()=>{if(session.current?.isExpired()){session.current=undefined;setExpired(n=>n+1);}},1000);return()=>clearInterval(timer);},[]);
   async function authority(){
       if(!DATA_CONFIG||!account)throw Error('Connect a wallet');
