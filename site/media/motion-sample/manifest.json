@@ -8,8 +8,8 @@
     "site/motion-sample/render.mjs": "773179239631e63c8be9956d5155d2d32f73cb67c510edbac779ebdf3ebb94b4",
     "site/motion-sample/prepare.py": "e80d9096912306d7cc3ac695e95828db6df521464092739e015a3910f38d91a7",
     "site/motion-sample/script.json": "4b2a538fa8b9e4ff2fe732e726c35cc96fe800bf0c1b84defaf6607f3f49a3b0",
-    "site/motion-sample/package.json": "180f9b32736fef5e613def2c90f5bc97e970dddf6376b33c33f352770de24776",
-    "site/motion-sample/package-lock.json": "cfea27dffa0c1a16bc75f986b7f62db6d8c8136d8803d5ed94c41f7253856207"
+    "site/motion-sample/package.json": "19ed2ef8fe3094e01e5c618c386dfbf5ca1eee3f6ed2afc04792a7a84b51b084",
+    "site/motion-sample/package-lock.json": "1d6eb7fe0178d0b701e9cc0cebde8157f985e384099dc5d353947a464c4b3f33"
   },
   "assets_sha256": {
     "site/src/assets/inter-variable.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
@@ -55,7 +55,7 @@
     {
       "name": "portrait",
       "file": "portrait.mp4",
-      "sha256": "2feadbf899e645349046df3483e2499eeb4d3e173c3a480263600522e107b888",
+      "sha256": "1c01576bdf4c904ae53440250e1f12660d11e18c72a8962fc3110c7626cd01a8",
       "poster": "portrait.png",
       "width": 900,
       "height": 1600,
