@@ -1,4 +1,5 @@
 import { bcs } from "@mysten/sui/bcs";
+import { cachedRead, PROOF_REUSE_MS, shareReads } from "./read-cache";
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { ObjectError } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
@@ -24,7 +25,13 @@ export function reportingRelease(): ReportingRelease | undefined {
 const Locator = bcs.Address;
 export { Locator as ReportingLocatorBcs };
 
-async function releaseOrigins(client: SuiGrpcClient, release: ReportingRelease) {
+/** Package/UpgradeCap proofs are shared briefly within a browser tab (read-cache.ts). */
+function releaseOrigins(client: SuiGrpcClient, release: ReportingRelease) {
+  if (!shareReads()) return releaseOriginsNow(client, release);
+  return cachedRead(client, `reporting-release:${release.packageId}:${release.upgradeCapId}:${release.storagePackageId}:${release.storageUpgradeCapId}`, PROOF_REUSE_MS, () => releaseOriginsNow(client, release));
+}
+
+async function releaseOriginsNow(client: SuiGrpcClient, release: ReportingRelease) {
   async function check(packageId: string, capId: string, module: string, names: string[]) {
     const [{ object }, { object: cap }] = await Promise.all([
       client.getObject({ objectId: packageId, include: { objectBcs: true } }),
@@ -48,7 +55,12 @@ async function releaseOrigins(client: SuiGrpcClient, release: ReportingRelease) 
   return { data, storage };
 }
 
-async function verifyStorage(client: SuiGrpcClient, config: FleetDataConfig, origin: string) {
+function verifyStorage(client: SuiGrpcClient, config: FleetDataConfig, origin: string): Promise<void> {
+  if (!shareReads()) return verifyStorageNow(client, config, origin);
+  return cachedRead(client, `reporting-storage:${config.storageId}:${config.budgetId}:${origin}`, PROOF_REUSE_MS, () => verifyStorageNow(client, config, origin));
+}
+
+async function verifyStorageNow(client: SuiGrpcClient, config: FleetDataConfig, origin: string) {
   const { object } = await client.getObject({ objectId: config.storageId, include: { content: true } });
   if (object.owner.$kind !== "Shared" || normalizeStructTag(object.type) !== normalizeStructTag(`${origin}::fleet_storage::FleetStorage`)) throw Error("Unexpected reporting storage type/ownership");
   const storage = FleetStorageBcs.parse(object.content);

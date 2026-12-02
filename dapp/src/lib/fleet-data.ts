@@ -6,6 +6,7 @@ import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { ObjectError } from "@mysten/sui/client";
 import { normalizeStructTag, normalizeSuiAddress as id, toBase64, fromBase58, toHex } from "@mysten/sui/utils";
 import { requireManifest } from "./deployment-manifest";
+import { cachedRead, CONFIG_REUSE_MS, shareReads } from "./read-cache";
 import { readIdentities, readIdentity, verifyReport, assess, type DeviceHealth, type Snapshot } from "./telemetry";
 
 const address = bcs.Address;
@@ -73,6 +74,13 @@ function safeNumber(value: string): number {
 }
 
 export async function readFleetData(client: Reads, config: FleetDataConfig) {
+  if (!shareReads()) return readFleetDataNow(client, config);
+  // Shared briefly within a tab; every caller still gets the fully checked object.
+  return cachedRead(client, `fleet-data:${config.chainIdentifier}:${config.fleetId}:${config.typeOrigin}:${config.budgetId}:${config.storageId}:${config.registryId}`,
+    CONFIG_REUSE_MS, () => readFleetDataNow(client, config));
+}
+
+async function readFleetDataNow(client: Reads, config: FleetDataConfig) {
   const { response } = await client.ledgerService.getServiceInfo({});
   const chain = response.chainId ? fromBase58(response.chainId) : new Uint8Array();
   if (chain.length !== 32 || toHex(chain.slice(0, 4)) !== config.chainIdentifier) throw new Error("Fullnode chain identifier mismatch");

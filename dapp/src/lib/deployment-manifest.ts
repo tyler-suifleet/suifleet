@@ -3,6 +3,7 @@ import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { bcs } from "@mysten/sui/bcs";
 import { fromBase58, toHex, normalizeStructTag } from "@mysten/sui/utils";
 import { UpgradeCapBcs } from "./move-bcs";
+import { cachedRead, PROOF_REUSE_MS, shareReads } from "./read-cache";
 
 import { REQUIRED_TYPES, PROTOCOL_VERSION, MANIFEST_SCHEMA_VERSION } from "./protocol-version";
 export { REQUIRED_TYPES } from "./protocol-version";
@@ -123,10 +124,15 @@ export function moveType(name: typeof PASSKEY_TYPES[number] | typeof SUBSCRIPTIO
   const m = requireManifest();
   return `${normalizeId(m.type_origins[name])}::${name}`;
 }
-// Recheck before each operation: cached network proof cannot detect a devnet reset.
+// Recheck before each operation. In a browser tab a successful proof is shared for
+// PROOF_REUSE_MS (concurrent page reads share one check); a reset is noticed after that.
 export async function verifyDeployment(client: SuiGrpcClient, m = requireManifest()): Promise<void> {
-  // SDK getChainIdentifier caches service info. Read it directly every time so
-  // a local/devnet reset cannot reuse an earlier proof.
+  if (!shareReads()) return verifyDeploymentNow(client, m);
+  return cachedRead(client, `deployment:${m.chain_identifier}:${m.call_package_id}:${m.package_version}:${m.upgrade_cap_id}:${m.shared_objects.registry.id}`, PROOF_REUSE_MS, () => verifyDeploymentNow(client, m));
+}
+
+async function verifyDeploymentNow(client: SuiGrpcClient, m: DeploymentManifest): Promise<void> {
+  // SDK getChainIdentifier caches service info indefinitely; read it directly.
   const { response } = await client.ledgerService.getServiceInfo({});
   if (!response.chainId) fail("missing chain identifier");
   const digest = fromBase58(response.chainId);
