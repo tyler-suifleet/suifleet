@@ -141,6 +141,31 @@
     "https://app.suifleet.io/deployment-manifest.json",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "app",
+   "change": "Console fixes from the Pi feature test, part 2: chain-sourced storage terms, rollout loading state, storage budget only via reporting setup, publish payer, new fleet selection, guided deletion, policy refresh, device field labels and low-gas warning, billing and storage copy",
+   "source_revision": "cff24f8e650f6f4978b53d5f7f997c887039ce9b",
+   "release_sha256": {
+    "app": "46c78102315893904274ba78461be6f70a450f3d9c2dbd00b675186ca8ccd22c"
+   },
+   "deployments": {
+    "app": "https://0b8ba7a2.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/rollouts/",
+    "https://app.suifleet.io/budget/",
+    "https://app.suifleet.io/devices/",
+    "https://app.suifleet.io/deployments/",
+    "https://app.suifleet.io/access/",
+    "https://app.suifleet.io/billing/",
+    "https://app.suifleet.io/components/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
