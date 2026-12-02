@@ -120,6 +120,27 @@
     "https://app.suifleet.io/deployment-manifest.json",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-01",
+   "scope": "app",
+   "change": "Console fixes from the Pi feature test: new fleets can set up device reporting, reserve refill capped at unallocated budget funds, Data page no longer crashes on the storage price schedule",
+   "source_revision": "68c8f81a460b8fa317b7e6a288857f36097eb6ba",
+   "release_sha256": {
+    "app": "7ca932502389845edeadc5b48821b70e28b1b617ce14321f05b0a61518dc0c63"
+   },
+   "deployments": {
+    "app": "https://5f6495c0.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/budget/",
+    "https://app.suifleet.io/deployment-manifest.json",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
