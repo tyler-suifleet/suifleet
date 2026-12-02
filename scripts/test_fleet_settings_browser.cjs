@@ -69,7 +69,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await page.route("https://api.coingecko.com/**", (route) => { usdRequests.push(route.request().url());
         return route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(USD) }); });
       await page.goto(`${origin}/?scenario=${scenario}`);
-      const reportingHelp = page.getByText('Enable logs and understand reporting status', {exact:true});
+      const reportingHelp = page.getByText('Help: reporting status and device logs', {exact:true});
       await reportingHelp.click();
       const help = page.locator('details').filter({has:reportingHelp});
       assert.match(await help.innerText(), /Unreported means no verified sample/);
@@ -114,8 +114,6 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await page.getByRole("region", { name: "Advanced settings", exact: true }).waitFor();
       assert.equal(await sectionButton(/^Advanced/).getAttribute("aria-pressed"), "true", "existing history links open the advanced section");
       await page.getByRole("heading", { name: "Upload connections" }).waitFor();
-      await page.getByText("Connection history details", { exact: true }).click();
-      await page.getByText(/Public Sui connections can prune old events/).waitFor();
       await sectionButton(/Device reporting/).click();
       if (scenario === "short") {
         assert.ok(await page.locator("#healthIntervalMs-3600000").isChecked(), "navigation retains the unsaved choice");
@@ -191,12 +189,12 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       assert.match(await text("suifleet-price"), /Activation \$100\.00 one-time/);
       // Quotes: the live Testnet gas and Walrus reads, each dated; USD stays recorded until fetched.
       const quote = await text("quote");
-      assert.match(quote, /Gas: 1000 MIST per unit, testnet reference gas price \(live\), \d{4}-\d\d-\d\d \d\d:\d\d UTC/);
-      assert.match(quote, /Walrus: 11000 FROST per MiB-epoch and 20000 per MiB written, testnet Walrus epoch 7 \(live\)/);
+      assert.match(quote, /Network fee rate: 1000 MIST per unit, testnet reference gas price \(live\), \d{4}-\d\d-\d\d \d\d:\d\d UTC/);
+      assert.match(quote, /Storage price: 11000 FROST per MiB-epoch and 20000 per MiB written, testnet Walrus epoch 7 \(live\)/);
       assert.match(quote, /CoinGecko spot \(recorded\), 2026-10-23 21:21 UTC/);
       assert.deepEqual(usdRequests, []);
       const before = await text("deposit");
-      await page.getByText("Technical cost assumptions and exchange rates", { exact: true }).click();
+      await page.getByText("Advanced: prices used for these estimates", { exact: true }).click();
       await page.getByRole("button", { name: "Fetch live USD prices from CoinGecko" }).click();
       await waitText("CoinGecko spot (live)");
       assert.match(await text("quote"), /SUI \$2\.5, WAL \$0\.05, CoinGecko spot \(live\), 2026-10-2\d \d\d:\d\d UTC/);
@@ -224,13 +222,13 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await waitText("Not enough deposit for these settings");
       // Saving anyway signs exactly the chosen settings, once.
       await page.getByRole("button", { name: "Save anyway" }).click();
-      await waitText("Settings saved in FAKEDIGEST1");
+      await waitText("Settings saved. Devices apply them at their next check.");
       const { signed } = await control();
       assert.deepEqual(signed, [{ sender: "0x" + "a".repeat(64), calls: [setCall(["1800000", "60000", "3600000", "86400000", 42])] }],
         "one fleet_settings::set with the budget, its owner cap, the clock and exactly the chosen values");
       // The budget page's estimate uses the same live quote and settles: no render loop.
       await page.getByTestId("budget-estimate").getByText(/Suggested [\d.]+ SUI/).waitFor();
-      assert.match(await text("budget-estimate"), /rescaled to 1000 MIST gas \(testnet reference gas price \(live\)/);
+      assert.equal(await page.getByTestId("budget-estimate").locator("[data-quote]").first().getAttribute("data-quote"), "1000 MIST, testnet reference gas price (live)");
       const renders = (await control()).budgetRenders;
       await page.waitForTimeout(1000);
       assert.equal((await control()).budgetRenders, renders, "the budget estimate keeps re-rendering");
@@ -245,7 +243,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await waitText("The current deposit covers this plan.");
       await page.locator("#checkIntervalMs-900000").check();
       await page.getByRole("button", { name: "Save settings" }).click();
-      await waitText("Settings saved in FAKEDIGEST1");
+      await waitText("Settings saved. Devices apply them at their next check.");
       const { signed } = await control();
       assert.ok(!(await page.textContent("body")).includes("Not enough deposit"));
       assert.deepEqual(signed.map((s) => s.calls), [[setCall(["900000", "60000", "86400000", "604800000", 42])]]);
@@ -256,7 +254,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
     // ── Saved settings preselect their options and price from them ──
     {
       const { page, errors, waitText, control, text } = await open("saved");
-      await waitText("Saved on chain: checks every 15 min, rollout fast checks off, health every 1 h, archives every 24 h kept 42 epoch(s).");
+      await waitText("Currently saved: checks every 15 min, faster checks during updates off, health every 1 h, log archives every 24 h kept 42 day(s).");
       for (const id of ["checkIntervalMs-900000", "rolloutCheckIntervalMs-0", "healthIntervalMs-3600000", "archiveIntervalMs-86400000", "archiveRetentionDays-42"]) {
         assert.ok(await page.locator(`#${id}`).isChecked(), `${id} is the saved choice`);
       }
@@ -274,13 +272,13 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
     // ── Another fleet without remounting: its size, saved settings and a fresh confirmation ──
     {
       const { page, errors, waitText, control } = await open("switch");
-      await waitText("Saved on chain: checks every 15 min");
+      await waitText("Currently saved: checks every 15 min");
       await page.locator("#healthIntervalMs-86400000").check();
       await page.getByLabel("Devices", { exact: true }).first().fill("1000");
       await page.getByRole("button", { name: "Save settings" }).click();
       await waitText("Not enough deposit for these settings");
       await page.evaluate(() => window.__switchFleet());
-      await waitText("Saved on chain: checks every 5 min, rollout fast checks every 60 s, health every 24 h, archives every 24 h kept 42 epoch(s).");
+      await waitText("Currently saved: checks every 5 min, faster checks during updates every 60 s, health every 24 h, log archives every 24 h kept 42 day(s).");
       for (const id of ["checkIntervalMs-300000", "rolloutCheckIntervalMs-60000", "healthIntervalMs-86400000", "archiveIntervalMs-86400000", "archiveRetentionDays-42"]) {
         assert.ok(await page.locator(`#${id}`).isChecked(), `${id} is the second fleet's saved choice`);
       }
@@ -290,7 +288,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await page.getByRole("button", { name: "Save settings" }).click();
       await waitText("Not enough deposit for these settings");
       await page.getByRole("button", { name: "Save anyway" }).click();
-      await waitText("Settings saved in FAKEDIGEST1");
+      await waitText("Settings saved. Devices apply them at their next check.");
       assert.deepEqual((await control()).signed, [{ sender: "0x" + "e".repeat(64), calls: [setCall(["300000", "60000", "86400000", "86400000", 42], BUDGET2, CAP2)] }],
         "the second fleet's budget, cap and saved values; nothing carried over from the first");
       assert.deepEqual(errors, []);
@@ -302,7 +300,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       const { page, errors, waitText } = await open("delayed");
       await page.locator("#healthIntervalMs-3600000").check();
       await page.evaluate(() => window.__releaseSaved());
-      await waitText("Saved on chain: checks every 15 min");
+      await waitText("Currently saved: checks every 15 min");
       for (const id of ["healthIntervalMs-3600000", "checkIntervalMs-1800000"]) {
         assert.ok(await page.locator(`#${id}`).isChecked(), `${id} stays as the owner left it`);
       }
@@ -317,7 +315,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       await waitText("Not enough deposit for these settings");
       await page.getByRole("button", { name: "Save anyway" }).click();
       await waitText("User rejected the request. Nothing changed unless the transaction confirms; refresh before retrying.");
-      assert.ok(!(await page.textContent("body")).includes("Settings saved in"));
+      assert.ok(!(await page.textContent("body")).includes("Settings saved."));
       assert.equal((await control()).signed.length, 1);
       assert.deepEqual(errors, []);
       await page.close();

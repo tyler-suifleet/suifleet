@@ -16,7 +16,7 @@ function reportingFailure(value: string) {
 
 export function FleetReportingSetup() {
   const { fleet } = useFleetSelection(), client = useCurrentClient(), query = useFleetReporting(), mutation = useFleetTransaction(), devices = useDevices();
-  const [device, setDevice] = useState(""), [message, setMessage] = useState(""), [error, setError] = useState(""), [confirmation, setConfirmation] = useState("");
+  const [device, setDevice] = useState(""), [message, setMessage] = useState(""), [error, setError] = useState(""), [, setConfirmation] = useState("");
   const guard = useRef(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   if (!fleet) return null;
@@ -62,14 +62,8 @@ export function FleetReportingSetup() {
       <label>Device <select value={selected} onChange={e => setDevice(e.target.value)}>{fleet.devices.map((id, index) => <option key={id} value={id}>{devices.data?.find(d => d.objectId === id)?.name || `Device ${index + 1}`}</option>)}</select></label>
       <button type="button" disabled={!selected || !fleet.administrator || mutation.isPending || query.isError || query.isFetching} onClick={() => void run("enroll")}>Enable device reporting</button>
       <button type="button" disabled={!selected || mutation.isPending || query.isError || query.isFetching} onClick={() => void run("download")}>Download device reporting settings</button>
-      <p>Install the matching network settings and use the device’s current identity and network account. Verified settings do not mean the device has reported.</p>
+      <p>On the device, add the downloaded settings to /etc/suifleet/config.toml without replacing its existing keys. The device shows as reporting only after its first report arrives.</p>
     </div>}
     {message && <p role="status">{message}</p>}{error && <p role="alert">{reportingFailure(error)}</p>}
-    <details><summary>Technical details</summary>
-      {selected && <p>Device ID: <code>{selected}</code></p>}
-      {confirmation && <p>Confirmed transaction: <code>{confirmation}</code></p>}
-      <p>Merge fleet-reporting.toml into /etc/suifleet/config.toml, retaining existing keys, journals and tuned budget settings. Install the matching deployment.json.</p>
-      {(error || query.error) && <pre className="whitespace-pre-wrap break-words">{error || query.error?.message}</pre>}
-    </details>
   </section>;
 }

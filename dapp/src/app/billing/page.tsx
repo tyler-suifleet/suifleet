@@ -156,7 +156,7 @@ function Billing() {
           </details>
           <details className="group w-full"><summary className={tabs}>Receipts for accounting{chevron}</summary>
             <div className="space-y-2 px-3 pb-3 pt-1 text-sm">
-              <p className="text-slate-500">Company details are used for this download only. Chain records prove deposits, collections and refunds; these exports are not tax invoices.</p>
+              <p className="text-slate-500">Company details are used for this download only. These exports are not tax invoices.</p>
               <div className="grid gap-2 sm:grid-cols-3"><label>Company<input className={input} value={company} onChange={e => setCompany(e.target.value)} /></label><label>Company address<input className={input} value={address} onChange={e => setAddress(e.target.value)} /></label><label>Tax ID<input className={input} value={taxId} onChange={e => setTaxId(e.target.value)} /></label></div>
               {receipts.error && <p role="alert">Receipt history unavailable: {receipts.error.message}</p>}
               {receipts.data && <><button className={button} disabled={!company.trim()} onClick={() => { const url = URL.createObjectURL(new Blob([receiptsCsv(receipts.data!, company, address, taxId, sub.symbol)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'suifleet-subscription-receipts.csv'; a.click(); URL.revokeObjectURL(url); }}>Download CSV receipts</button>
@@ -208,10 +208,10 @@ function Billing() {
             {price.table && <><div className="overflow-x-auto"><table className="w-full text-left"><thead className="text-slate-500"><tr><th className="py-1 pr-3">Devices</th><th className="pr-3">Per device / month</th><th className="pr-3">Full tier, monthly</th><th>Full tier, annual</th></tr></thead><tbody className="divide-y text-slate-700">
               {price.table.base.tiers.map(t => <tr key={t.upToDevices}><td className="py-1 pr-3">Up to {t.upToDevices.toLocaleString('en-US')}</td><td className="pr-3">${t.usdPerDeviceMonth}</td><td className="pr-3">${planUsd(t.upToDevices, false).toFixed(2)}</td><td>${planUsd(t.upToDevices, true).toFixed(2)}</td></tr>)}
             </tbody></table></div>
-            <p>Graduated tiers. Monthly minimum ${price.table.base.monthlyMinimumUsd}; annual prepay discount {price.table.base.annualPrepayDiscountPercent}%. Monthly terms are 30 days; annual terms are 365 days. Custom capacity needs a reviewed quote. Source: {price.table.source.replace(/docs\/[A-Za-z0-9_./-]+/g, 'SuiFleet')}.</p></>}
-            {quote && <p>Conversion for the selected plan: {quote.source}, {new Date(quote.observedAt).toISOString()}, ${quote.usdPerCoin} USD per {quote.symbol}. The coin price is fixed for the purchased term.</p>}
-            {config.data && <p className="break-all">Payments go to the treasury pinned in this deployment’s manifest: <code>{config.data.treasury}</code>{label.data && <> ({label.data})</>}. No SuiNS lookup chooses the recipient.</p>}
-            <p>Opening and renewal require a customer administrator, and configured organization protections still apply; this checkout cannot bypass protected-action requirements. Renewal requires a 30-day-old published offer and a settled ended term.</p>
+            <p>Graduated tiers. Monthly minimum ${price.table.base.monthlyMinimumUsd}; annual prepay discount {price.table.base.annualPrepayDiscountPercent}%. Monthly terms are 30 days; annual terms are 365 days. For more capacity, ask us for a quote.</p></>}
+            {quote && <p>Exchange rate for the selected plan: ${quote.usdPerCoin} USD per {quote.symbol}. This rate is fixed for the term you buy.</p>}
+            {config.data && <p className="break-all">Payments go to SuiFleet’s account: <code>{config.data.treasury}</code>{label.data && <> ({label.data})</>}.</p>}
+            <p>Only a customer administrator can buy or renew a plan. You can renew after your current term ends.</p>
           </div>
         </details>
       </div>

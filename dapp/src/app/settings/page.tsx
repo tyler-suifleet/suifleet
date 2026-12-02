@@ -65,14 +65,7 @@ export default function SettingsPage() {
           <StorageEndpoints />
           <section id="connection-history" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-semibold text-slate-900">Activity history</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">Your connection may not provide older activity. Current fleet settings and stored update decisions remain available.</p>
-            <details className="mt-4 text-sm text-slate-600"><summary className="cursor-pointer font-medium text-slate-700">Connection history details</summary>
-              <div className="mt-3 space-y-3 leading-relaxed">
-                <p>Public Sui connections can prune old events. This does not delete current objects or stored rollout decisions. New decisions remain readable from current chain state while the rollout exists.</p>
-                <p>Older rollout revisions may have only an event. The audit tries retained events and lists the exact unreadable revisions. A complete audit is labeled complete; a pruned interval is never treated as empty history. An archival connection can recover legacy events, but is unnecessary for stored decisions.</p>
-                <p>Device, group and deployment discovery can still depend on retained events and browser storage. Keep known object IDs and fleet indexes; changing connections cannot recreate events the provider no longer retains.</p>
-              </div>
-            </details>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">Older activity may not be shown. Your current fleet settings and update decisions are still available.</p>
           </section>
         </section>
       </div>

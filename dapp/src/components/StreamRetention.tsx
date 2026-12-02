@@ -56,18 +56,18 @@ export function StreamRetentionPanel() {
   }
   return <section className="border rounded p-4 space-y-3"><h2 className="font-semibold">Per-stream retention</h2>
     {!DATA_CONFIG?.streamRetentionOrigin ? !DATA_CONFIG ? <ReportingReadiness /> : <p>This fleet’s reporting version does not support custom retention settings.</p> : <>
-      <ul>{ARCHIVE_STREAMS.map((name, i) => <li key={name}>{name}: {loaded ? values[i] === undefined ? 'using the shared storage setting' : 'custom storage period configured (see technical settings)' : 'unavailable'}</li>)}</ul>
-      <p>Choose how long to keep each stream’s new data. Changing a setting does not extend existing archives. Exact durations depend on the storage network’s schedule; calendar expiry dates are unavailable here.</p>
-      <details><summary>Technical storage settings</summary>
-        <p>Storage periods use Walrus epochs, the storage network’s time units. Choose 1–53 epochs. Current settings: {ARCHIVE_STREAMS.map((name, i) => `${name}: ${loaded ? values[i] === undefined ? 'shared setting' : `${values[i]} epochs` : 'unavailable'}`).join('; ')}.</p>
+      <ul>{ARCHIVE_STREAMS.map((name, i) => <li key={name}>{name}: {loaded ? values[i] === undefined ? 'using the shared storage setting' : 'custom storage period (see Advanced)' : 'unavailable'}</li>)}</ul>
+      <p>Choose how long to keep each stream’s new data. Changing a setting does not extend data already stored.</p>
+      <details><summary>Advanced</summary>
+        <p>Storage periods are counted in storage epochs. Choose 1–53. Current settings: {ARCHIVE_STREAMS.map((name, i) => `${name}: ${loaded ? values[i] === undefined ? 'shared setting' : `${values[i]} epochs` : 'unavailable'}`).join('; ')}.</p>
         <label>Stream <select value={kind} onChange={e => { const next = Number(e.target.value); setKind(next); setEpochs(values[next] ?? 3); }}>{ARCHIVE_STREAMS.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
-        <label> Storage period (Walrus epochs) <input type="number" min={1} max={53} step={1} value={epochs} onChange={e => setEpochs(Number(e.target.value))} /></label>
+        <label> Storage period (epochs) <input type="number" min={1} max={53} step={1} value={epochs} onChange={e => setEpochs(Number(e.target.value))} /></label>
         <button className="border rounded p-2" disabled={!loaded || !cap || isPending} onClick={() => void save()}>Save stream retention</button>
         <div><label>Archive storage object ID <input value={blob} onChange={e => setBlob(e.target.value)} /></label>
-          <label> Additional storage (Walrus epochs) <input type="number" min={1} max={53} step={1} value={extension} onChange={e => setExtension(Number(e.target.value))} /></label>
+          <label> Additional storage (epochs) <input type="number" min={1} max={53} step={1} value={extension} onChange={e => setExtension(Number(e.target.value))} /></label>
           <button className="border rounded p-2" disabled={!cap || !storage || isPending} onClick={() => void extend()}>Extend archive before expiry</button></div>
       </details>
-      <p>Your wallet, the app that approves account actions, must approve changes and extensions. New device writes pay for the full storage period using WAL, the asset used to buy storage, within the device’s spending and upload limits. The cost estimate uses the shared storage setting; custom periods also require enough WAL in the device’s existing allowance. Extensions must be approved before expiry and stay within the storage network’s maximum future period. Expired data cannot be restored by extending an archive. Recover eligible expired storage deposits in Device and storage budgets after reviewing the reclaim preview.</p>
+      <p>Your wallet asks you to approve each change. Longer storage costs more WAL, the asset used to buy storage, paid from each device’s storage funds. Expired data cannot be restored, so extend archives before they expire.</p>
     </>}{message && <p role="status">{message}</p>}
   </section>;
 }
