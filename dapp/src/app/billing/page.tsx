@@ -201,7 +201,7 @@ function Billing() {
       </PlansWrap>
       {!wallet && <p>Connect a wallet to prepay a plan or review your subscription.</p>}
       <div className="space-y-2 border-t pt-4 text-xs text-slate-500">
-        <p>Plans cover device slots only; your device operating budget is separate. Device reporting, uploads and storage are paid from the <a href="/budget/" className="underline">device operating budget</a>; extra reporting, data and encrypted delivery are priced in Fleet settings. This deployment’s checkout and settings tariffs do not establish the all-in commercial offer. Need more capacity or a written quote? <a href="https://suifleet.io/contact/" className="underline">Contact</a> us.</p>
+        <p>Plans cover device slots only; your device operating budget is separate. Device reporting, uploads and storage are paid from the <a href="/budget/" className="underline">device operating budget</a>; extra reporting, data and encrypted delivery are priced in Fleet settings. Need more capacity or a written quote? <a href="https://suifleet.io/contact/" className="underline">Contact</a> us.</p>
         <details><summary className="cursor-pointer font-medium text-slate-600">Price list and terms</summary>
           <div className="mt-2 space-y-2">
             {price.error && <p role="alert">{price.error}</p>}

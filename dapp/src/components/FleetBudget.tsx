@@ -438,9 +438,9 @@ function RetentionPanel({ config, storage, version, budget, cap, epoch, schedule
   if (!origin) return <p>Protected retention is not configured for this build. No renewal or out-of-browser alerts are guaranteed.</p>;
   const policy = view.data?.policy, blobs = view.data?.blobs ?? [];
   return <fieldset disabled={pending} className="border rounded p-2 space-y-2">
-    <legend>Protected retention</legend>
-    <p role="status">{view.isSuccess ? `${blobs.filter((item) => item.policy).length} renewal policies across the fleet.` : "Renewal usage unavailable."} Migrated v3 storage uses keyed records with no fleet-wide slot cap or registration expiry scan. An expired blob needs its own restore/reference review; unrelated registrations continue when coverage and reserves are adequate. Changing the new-archive target does not renew old blobs.</p>
-    <p>Renewal executor rewards and gas use these separate protected reserves. They are additional to device health/archive transaction estimates; match the estimate storage horizon to the finite target.</p>
+    <legend>Automatic storage renewal</legend>
+    <p role="status">{view.isSuccess ? `${blobs.filter((item) => item.policy).length} stored files renew automatically.` : "Renewal status is unavailable right now."} Changing the renewal target applies to new archives; files already stored keep their current period. A file that has already expired cannot be renewed.</p>
+    <p>Renewals are paid from separate reserves, in addition to the device reporting costs estimated above.</p>
     {version < BigInt(3) ? <button type="button" onClick={() => void submit(() => buildMigrateRetentionTx(config, storage, budget, cap))}>Migrate storage to retention v3 (retires old mutation calls)</button> : <>
       {retentionFacts(policy, blobs, epoch).map((fact) => <p key={fact} role="status">{fact}</p>)}
       <p>Run the owner-configured renewal worker separately from this browser. Check its private status file for persistent failures and notifier delivery acknowledgments. No running notifier means no alert guarantee.</p>

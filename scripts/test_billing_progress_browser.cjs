@@ -23,7 +23,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
       await page.setViewportSize({ width, height: 667 });
       assert.doesNotMatch(await page.locator('body').innerText(), /testnet/i, 'no test-network wording');
       const capacity = page.locator('section', { has: page.getByRole('heading', { name: 'Renew or change plan' }) });
-      assert.match(await capacity.innerText(), /checkout and settings tariffs do not establish the all-in commercial offer/);
+      assert.doesNotMatch(await capacity.innerText(), /all-in commercial offer/, 'no internal pricing disclaimer');
       assert.match(await capacity.innerText(), /your device operating budget is separate/);
       assert.equal(await capacity.getByRole('link', { name: 'Contact', exact: true }).getAttribute('href'), 'https://suifleet.io/contact/');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
