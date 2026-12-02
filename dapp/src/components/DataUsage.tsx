@@ -10,7 +10,7 @@ import { useFleetSelection } from '@/hooks/useFleetSelection';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
 import { NETWORK } from '@/lib/constants';
 
-const number = (value: bigint) => value.toLocaleString('en-US');
+import { formatBytes } from '@/lib/data-list';
 export function DataUsage() {
   const client = useCurrentClient();
   const DATA_CONFIG = useFleetDataConfig();
@@ -29,17 +29,12 @@ export function DataUsage() {
     },
   });
   const result = matchesFleet ? usage.data : undefined;
-  return <section className="border rounded p-3 my-3 text-xs space-y-2">
-    <h2 className="font-semibold">Fleet device-data usage</h2>
-    <p>Usage refreshes every minute. Device uploads are grouped by device; software releases and installation instructions are listed separately.</p>
-    {(usage.error || schedule.error) && <p role="alert">{formatStorageQueryError(usage.error ?? schedule.error, "Storage usage")}</p>}
-    {!result && !usage.error && <p>{(budget && storage && !matchesFleet ? 'The connected owner budget does not match the configured data fleet.' : reason) ?? (schedule.error ? 'Storage availability information is unavailable.' : 'Loading storage usage…')}</p>}
-    {result && !usage.error && <>
-      <p>Total uploaded bytes (including storage redundancy): {number(result.writtenEncodedBytes)} bytes; data within its registered storage period: {number(result.storedBytes)} bytes; retained records: {number(result.retainedBytes)} bytes, including expired uploads.</p>
-      <table className="w-full"><thead><tr className="text-left"><th>Uploaded by</th><th>Total uploaded bytes (includes redundancy)</th><th>Bytes within storage period</th><th>Storage used this month (GB-month)</th></tr></thead>
-        <tbody>{result.streams.map(row => <tr key={row.device ?? 'owner'}><td className="break-all">{row.device ?? 'Owner releases (outside device allowance)'}</td><td>{number(row.writtenEncodedBytes)}</td><td>{number(row.storedBytes)}</td><td>{(Number(row.storedByteMs) / 1e9 / (365.25 / 12 * 86400000)).toFixed(6)}</td></tr>)}</tbody></table>
-      <p>These figures show storage use. They are not a bill.</p>
-    </>}
-    <a className="underline" href="/settings/">Plan expected data volume, included allowance, cost, price and prepaid deposit</a>
-  </section>;
+  // One line for the Data page footer; planning and prices live in Fleet settings.
+  const error = usage.error ?? schedule.error;
+  if (error) return <span role="alert">{formatStorageQueryError(error, "Storage usage")}</span>;
+  if (budget && storage && !matchesFleet) return <span>Storage usage unavailable: this account's storage does not match this fleet.</span>;
+  if (!result) return null;
+  return <span title="Uploaded includes the storage network's redundancy. This is usage, not a bill.">
+    This month: {formatBytes(result.writtenEncodedBytes)} uploaded · {formatBytes(result.storedBytes)} stored · <a className="underline" href="/settings/">Plan and costs</a>
+  </span>;
 }

@@ -3,17 +3,15 @@
 // diagnostics, crash reports and files. Items stay encrypted until opened;
 // opening verifies the device signature and decrypts under a five-minute
 // signed Seal session, and every plaintext is discarded with that session.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { SessionKey } from '@mysten/seal';
 import { normalizeSuiAddress as id } from '@mysten/sui/utils';
 import { Transaction } from '@mysten/sui/transactions';
-import { ReportingHelp } from "@/components/ReportingHelp";
 import { ReportingReadiness } from "@/components/ReportingReadiness";
-import { StreamRetentionPanel } from "@/components/StreamRetention";
 import { DataUsage } from "@/components/DataUsage";
 import { PageHeader } from '@/components/ui';
-import { AccessRecord, ArchiveView, archiveText } from '@/components/ArchiveSearch';
+import { ArchiveView, archiveText } from '@/components/ArchiveSearch';
 import { ShadowDocuments } from '@/components/ShadowDocuments';
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useFleetDataConfig } from "@/hooks/useFleetDataConfig";
@@ -29,7 +27,7 @@ import { archiveDecryptor, fetchVerifiedArchive, readAnchorEntries, parseCompact
 import { requireManifest, verifyDeployment } from '@/lib/deployment-manifest';
 import { SEAL_SETTINGS } from '@/lib/seal';
 import { WALRUS_AGGREGATOR } from '@/lib/constants';
-import { recordAccess, type AccessEntry, type LogQuery } from '@/lib/archive-search';
+import { type LogQuery } from '@/lib/archive-search';
 import { shadowDocumentsView } from '@/lib/shadow-documents';
 import { textPreview, downloadName, exportBytes, type DataRow } from '@/lib/data-browser';
 import { KIND_LABEL, archiveId, formatBytes, pendingDiagnostics, uploadComplete, uploadList, type ArchiveEntry, type UploadItem, type UploadKind } from '@/lib/data-list';
@@ -39,13 +37,6 @@ const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 const LISTED_DEVICES=25;
 const card='rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
 const button='rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50';
-
-/** Collapsed panel whose content (and its chain reads) mounts only once opened:
- * every read shares the tab's paced request budget with the upload list. */
-function Lazy({summary,children}:{summary:string;children:ReactNode}) {
-  const [shown,setShown]=useState(false);
-  return <details className="px-4 py-2" onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)setShown(true);}}><summary className="cursor-pointer font-medium">{summary}</summary>{shown&&<div className="mt-2">{children}</div>}</details>;
-}
 
 export default function FleetDataPage() {
   const DATA_CONFIG = useFleetDataConfig();
@@ -60,7 +51,7 @@ export default function FleetDataPage() {
   const [archive,setArchive]=useState<Archive>(),[opened,setOpened]=useState<ArchiveEntry>();
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const [fleetDevices,setFleetDevices]=useState<string[]>([]),[cursor,setCursor]=useState<string|null>(null),[more,setMore]=useState(false);
-  const [role,setRole]=useState<'owner'|'support'|'none'|'unknown'>('unknown'),[access,setAccess]=useState<AccessEntry[]>([]);
+  const [role,setRole]=useState<'owner'|'support'|'none'|'unknown'>('unknown');
   const [query,setQuery]=useState<LogQuery>(noQuery),[requested,setRequested]=useState<{device:string;atMs:number}[]>([]);
   // Files (generic device data)
   const [fileRows,setFileRows]=useState<DataRow[]>([]),[fileMore,setFileMore]=useState(false),[fileBusy,setFileBusy]=useState(false),[fileNote,setFileNote]=useState('');
@@ -82,8 +73,8 @@ export default function FleetDataPage() {
   function expire(){session.current=undefined;close();setMessage('Your secure viewing session expired. Open the archive again to continue.');}
   useEffect(()=>{const linked=linkedDevice(new URLSearchParams(window.location.search).get('device'));if(linked)setDevice(id(linked));},[]);
   useEffect(()=>{generation.current++;session.current=undefined;close();setEntries([]);setCounts({});setLoaded(false);setMessage('');setBusy(false);setRequested([]);},[account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The access record and the signed session belong to one account.
-  useEffect(()=>{setAccess([]);setRole('unknown');},[account?.address,client,DATA_CONFIG,selection.identity]);
+  // The signed session belongs to one account.
+  useEffect(()=>{setRole('unknown');},[account?.address,client,DATA_CONFIG,selection.identity]);
   // Plaintext lives only as long as the signed five-minute Seal session.
   useEffect(()=>{
     const timer=setInterval(()=>{if(session.current?.isExpired())expire();},5_000);
@@ -144,10 +135,6 @@ export default function FleetDataPage() {
   const targetKey=targets.join(',');
   useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,role,account?.address,client,DATA_CONFIG,selection.identity]);
   useEffect(()=>{if(role==='none')setLoaded(true);},[role]); // eslint-disable-line react-hooks/exhaustive-deps
-  function note(entry:ArchiveEntry,authority:'owner'|'support'|undefined,outcome:'opened'|'refused') {
-    if(!account || !authority)return;
-    setAccess(log=>recordAccess(log,{atMs:Date.now(),account:account.address,authority,device:entry.device,index:entry.index,kind:(['logs','diagnostics','crash'] as const)[Number(entry.anchor.kind)] ?? 'logs',outcome}));
-  }
   async function open(entry:ArchiveEntry) {
     if(!DATA_CONFIG || !SEAL_SETTINGS || !account)return;
     const current=generation.current;setBusy(true);close();discardFile();setMessage('');
@@ -176,9 +163,9 @@ export default function FleetDataPage() {
       const result=await fetchVerifiedArchive(client,storage,DATA_CONFIG,entry.device,entry.index,WALRUS_AGGREGATOR,decrypt);
       await authority();
       if(current!==generation.current)return;
-      if(session.current!==reading || reading.isExpired()) {if(session.current===reading)expire();note(entry,allowed.kind,'refused');return;}
+      if(session.current!==reading || reading.isExpired()) {if(session.current===reading)expire();return;}
       if(wallet.stores.$connection.get().account?.address===account.address && wallet.stores.$currentNetwork.get()===manifest.network) {
-        setArchive(result);setOpened(entry);note(entry,allowed.kind,'opened');
+        setArchive(result);setOpened(entry);
         if([3,4].includes(result.schema) && result.previous_head?.length){
           const previous=parseCompactHead(new Uint8Array(result.previous_head));
           const previousIndex=Number(previous.index);
@@ -189,7 +176,7 @@ export default function FleetDataPage() {
           }
         }
       }
-    } catch {if(current===generation.current){note(entry,allowed?.kind,'refused');setMessage('Could not open this item: the wallet approval was declined, it has expired, or it could not be downloaded or verified. Try again.');}}
+    } catch {if(current===generation.current){setMessage('Could not open this item: the wallet approval was declined, it has expired, or it could not be downloaded or verified. Try again.');}}
     finally{if(current===generation.current){setBusy(false);setProgress(undefined);}}
   }
   async function diagnostics() {
@@ -350,26 +337,17 @@ export default function FleetDataPage() {
         </table>
         {(loading || fileBusy) && !items.length && <p role="status" className="px-3 py-3 text-sm text-slate-600">Loading uploads…</p>}
         {!items.length && !waiting.length && loaded && (filtered || (!loading && !fileBusy)) && <p className="px-3 py-3 text-sm text-slate-600">
-          {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : 'No uploads yet. Devices upload logs on their schedule once reporting is set up; use Request diagnostics to ask a device for a bundle now.'}
+          {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : <>No uploads yet. Turn on device logs in <a className="underline" href="/settings/#reporting">Fleet settings → Device reporting</a>, or use Request diagnostics to ask a device for one now.</>}
         </p>}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
           <span>{items.length} item{items.length===1?'':'s'}</span>
           {fileMore && <button className={linkButton} disabled={fileBusy} onClick={()=>void loadFiles(4)}>{fileBusy?'Loading older files…':'Load older files'}</button>}
           {fileNote && <span>{fileNote}</span>}
           {!device && fleetDevices.length>LISTED_DEVICES && <span>Logs are listed for the first {LISTED_DEVICES} devices; choose a device to see any other.</span>}
-          <span className="ml-auto">Newest 32 logs and diagnostics per device</span>
+          <span className="ml-auto"><DataUsage /></span>
         </div>
       </section>
       <p data-testid="archive-role" className="text-xs text-slate-500">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
-      <section className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
-        <Lazy summary="Storage usage this month"><DataUsage /></Lazy>
-        <Lazy summary="How long uploads are kept"><StreamRetentionPanel /></Lazy>
-        <Lazy summary="Setting up device logs"><ReportingHelp /></Lazy>
-        {canRead && <details className="px-4 py-2"><summary className="cursor-pointer font-medium">Who opened data in this session</summary>
-          <AccessRecord entries={access} />
-          {DATA_CONFIG?.compactHistoryOrigin && <p className="mt-2 text-xs">Older archive links appear as you open their newer archive. History reads verify at most 64 links from the current root; expired or missing predecessors are unavailable.</p>}
-        </details>}
-      </section>
     </>}
   </div>;
 }

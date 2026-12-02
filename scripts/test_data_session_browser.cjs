@@ -95,9 +95,6 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     await resolveRead(3);
     await waitText("SECRET-LOG-LINE");
     assert.equal(await page.getByLabel("Search").inputValue(), "");
-    const record = await page.getByTestId("access-record").textContent();
-    assert.equal((record.match(/opened · support/g) || []).length, 2, record);
-    assert.equal((record.match(/refused · support/g) || []).length, 2, record);
     assert.equal(await reads(), 4);
     assert.deepEqual(await page.evaluate(() => [sessionStorage.length, localStorage.length]), [0, 0], "nothing persisted in web storage");
     // A selected-fleet change invalidates both rendered plaintext and an in-flight read.
