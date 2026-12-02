@@ -242,6 +242,29 @@ for (const [authority, fn, count] of [
  assert.equal(fetches,1,"revoked reader must be refused before fetching plaintext");
  assert.throws(()=>authority.selectedDataAuthority([],reader[0],BUD),/revoked/);
  assert.deepEqual(await guestRead.fetchCustomerFleets(guestClient,B),[],"grant revocation removes discovery without membership");
+ // Names and fleet menu labels.
+ {
+  const me="0x26f0bc27c33bbb1b57a1f80a9b6b02a4cac562ca984f9cee5b2769e3e7386670", other="0x5e4f1d0ad7d5d38da9accd452ebcfed13d764a8593421cf535a2516c6edbde8e";
+  const f=(id,customerId,founder,devices,name="Default fleet",customerName="My customer")=>({id,customerId,customerName,name,devices,credentials:founder?[{wallet:founder,administrator:true}]:[]});
+  const mine=f("0xa1","0xc1",me,[]), theirs=f("0xa2","0xc2",other,["0xd1"]), unique=f("0xa3","0xc3",other,[],"Plant");
+  const all=[mine,theirs,unique];
+  assert.equal(fleets.fleetLabel(unique,all,me),"My customer / Plant","unique names stay clean");
+  assert.equal(fleets.fleetLabel(mine,all,me),"My customer / Default fleet · you · 0 devices");
+  assert.equal(fleets.fleetLabel(theirs,all,me),"My customer / Default fleet · 0x5e4f…de8e · 1 device");
+  assert.equal(fleets.fleetLabel(theirs,all),"My customer / Default fleet · 0x5e4f…de8e · 1 device","no wallet connected");
+  const orphan=f("0xa4","0x88ff577f405c95c63f1c260718db1bba3af427738827d5384623f9dc3b590ded",null,[]);
+  assert.match(fleets.fleetLabel(orphan,[mine,orphan],me),/· organization 0x88ff…0ded · 0 devices$/,"no credentials falls back to the organization ID");
+  const twin=f("0x00000000000000000000000000000000000000000000000000000000000000b7","0xc1",me,[]);
+  assert.equal(fleets.fleetLabel(twin,[mine,twin],me),"My customer / Default fleet · you · 0 devices · 0x0000…00b7","identical details add the fleet ID");
+  assert.throws(()=>fleets.buildCreateCustomerTx("   "),/Enter an organization name/);
+  assert.throws(()=>fleets.buildCreateFleetTx("0xc1","é".repeat(41)),/at most 80 bytes/,"limit counts UTF-8 bytes");
+  const call=fleets.buildCreateCustomerTx("  Acme Robotics ").getData().commands[0].MoveCall;
+  assert.equal(call.function,"create");
+  const rename=fleets.buildRenameFleetTx({customerId:"0xc1",id:"0xa1"}," Pi diagnostics test ").getData();
+  assert.equal(rename.commands[0].MoveCall.function,"rename_fleet");
+  assert.equal(rename.commands[0].MoveCall.arguments.length,3);
+  assert.equal(fleets.checkedName(" Pi diagnostics test ","fleet"),"Pi diagnostics test");
+ }
  console.log("PASS: multi-fleet discovery, aliases, revoked credentials, isolation, capability loans, read-only Seal approval and independent support/reader authority, pagination, stale grants and FleetDataBrowser revocation");
 
 })().catch(error=>{console.error(error);process.exitCode=1;});

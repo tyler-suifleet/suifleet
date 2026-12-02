@@ -74,16 +74,44 @@ export async function fetchCustomerFleets(client: SuiGrpcClient, wallet: string,
   for (const id of guestIds) await appendCustomer(id);
   return result;
 }
+/** On-chain names are 1–80 UTF-8 bytes (customer::p8). Returns the trimmed name. */
+export function checkedName(name: string, what: "organization" | "fleet") {
+  const trimmed = name.trim(), bytes = new TextEncoder().encode(trimmed).length;
+  if (!bytes) throw Error(`Enter ${what === "organization" ? "an" : "a"} ${what} name`);
+  if (bytes > 80) throw Error(`Use a shorter ${what} name: at most 80 bytes (about 80 letters; emoji and accented letters use more)`);
+  return trimmed;
+}
 export function buildCreateCustomerTx(name: string) {
   const tx = new Transaction();
-  tx.moveCall({ target: `${PACKAGE_ID}::customer::create`, arguments: [tx.object(REGISTRY_ID), tx.pure.string(name)] });
+  tx.moveCall({ target: `${PACKAGE_ID}::customer::create`, arguments: [tx.object(REGISTRY_ID), tx.pure.string(checkedName(name, "organization"))] });
   return tx;
 }
 export function buildCreateFleetTx(customerId: string, name: string) {
-  if (!name.trim() || new TextEncoder().encode(name).length > 80) throw Error("Enter a fleet name of 1–80 bytes");
   const tx = new Transaction();
-  tx.moveCall({ target: `${PACKAGE_ID}::customer::create_fleet`, arguments: [tx.object(customerId), tx.object(REGISTRY_ID), tx.pure.string(name.trim())] });
+  tx.moveCall({ target: `${PACKAGE_ID}::customer::create_fleet`, arguments: [tx.object(customerId), tx.object(REGISTRY_ID), tx.pure.string(checkedName(name, "fleet"))] });
   return tx;
+}
+export function buildRenameFleetTx(fleet: { customerId: string; id: string }, name: string) {
+  const tx = new Transaction();
+  tx.moveCall({ target: `${PACKAGE_ID}::customer::rename_fleet`, arguments: [tx.object(fleet.customerId), tx.object(fleet.id), tx.pure.string(checkedName(name, "fleet"))] });
+  return tx;
+}
+const short = (id: string) => { const n = normalizeId(id); return `${n.slice(0, 6)}…${n.slice(-4)}`; };
+type LabelFleet = Pick<NamedFleet, "id" | "customerId" | "customerName" | "name" | "credentials" | "devices">;
+/** "Organization / Fleet". Only when that would be ambiguous, add the organization's founding
+ * wallet ("you" for the connected wallet; the first listed credential, since the creator is
+ * inserted first) and the fleet's device count, then the fleet ID if still ambiguous. */
+export function fleetLabel(fleet: LabelFleet, fleets: LabelFleet[], wallet?: string) {
+  const base = (f: LabelFleet) => `${f.customerName} / ${f.name}`;
+  const twins = fleets.filter(f => base(f) === base(fleet));
+  if (twins.length < 2) return base(fleet);
+  const detail = (f: LabelFleet) => {
+    const founder = f.credentials[0]?.wallet;
+    const owner = !founder ? `organization ${short(f.customerId)}` : wallet && normalizeId(founder) === normalizeId(wallet) ? "you" : short(founder);
+    return `${base(f)} · ${owner} · ${f.devices.length} ${f.devices.length === 1 ? "device" : "devices"}`;
+  };
+  const label = detail(fleet);
+  return twins.filter(f => detail(f) === label).length > 1 ? `${label} · ${short(fleet.id)}` : label;
 }
 export function selectionKey(wallet: string) {
   return `suifleet:selection:${MANIFEST?.chain_identifier}:${REGISTRY_ID}:${normalizeId(wallet)}`;
