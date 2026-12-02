@@ -131,9 +131,9 @@ export function BulkGroupMembership({ devices, groups, selected, fleet, reloadGr
 function Review({ plan, name, groupName, managed }: { plan: MembershipPlan; name: (id: string) => string; groupName: (id: string) => string; managed: boolean }) {
   return (
     <section aria-label="Review changes" className="text-sm space-y-2 border-t pt-3">
-      <p className="font-medium">{plan.changes.length} change(s) in {plan.transactions.length} transaction(s): {plan.transactions.length} wallet approval(s),
-        at most {managed ? MAX_FLEET_CHANGES : MAX_WALLET_CHANGES} changes each.</p>
-      {managed && groupBatchSupported() && plan.action === "add" && <p className="text-xs text-gray-500">The chain re-checks each device&apos;s registered architecture against this review.</p>}
+      <p className="font-medium">{plan.changes.length} change(s), needing {plan.transactions.length} wallet approval(s)
+        of at most {managed ? MAX_FLEET_CHANGES : MAX_WALLET_CHANGES} changes each.</p>
+      {managed && groupBatchSupported() && plan.action === "add" && <p className="text-xs text-gray-500">Each device&apos;s type is checked again when you approve.</p>}
       <ChangeList title={plan.action === "add" ? "Add" : "Remove"} changes={plan.changes} name={name} groupName={groupName} />
       {plan.mismatches.length > 0 && (
         <div className="text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">

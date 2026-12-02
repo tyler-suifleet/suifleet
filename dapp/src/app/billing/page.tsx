@@ -1,4 +1,6 @@
 "use client";
+import { BillingFunds } from "@/components/BillingFunds";
+import { DeviceEntitlements } from "@/components/DeviceEntitlements";
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useCurrentClient } from '@mysten/dapp-kit-react';
@@ -20,7 +22,7 @@ const primary = 'rounded-lg bg-[#4DA2FF] px-4 py-2 text-sm font-medium text-whit
 const card = 'rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm';
 const input = 'mt-1 block w-full rounded border border-slate-300 p-2';
 export default function BillingPage() {
-  return <div className="max-w-4xl space-y-6"><PageHeader title="Plans and billing" subtitle="Device slots for your organization, and how you pay for them." /><Billing /></div>;
+  return <div className="max-w-4xl space-y-8"><PageHeader title="Billing" subtitle="Your plan, and the funds your devices use." /><Billing /><BillingFunds /><DeviceEntitlements /></div>;
 }
 function Billing() {
   const client = useCurrentClient(), wallet = useCurrentAccount(), selection = useFleetSelection(), mutation = useFleetTransaction();
@@ -130,7 +132,7 @@ function Billing() {
       </div>
       {current.error && <p role="alert" className="px-6">Subscription status unavailable: {current.error.message}</p>}
       {activeLimit !== undefined && activeCount !== undefined && <div className="px-6">
-        <div className="flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700">Devices in use</span><span className="text-slate-600"><b className="text-slate-900">{activeCount.toString()}</b> of {activeLimit.toString()}{due && sub && BigInt(sub.account.device_limit) > activeLimit && <> · {sub.account.device_limit} after activation</>}</span></div>
+        <div className="flex items-baseline justify-between text-sm"><span className="font-medium text-slate-700" title="Devices activated in your fleets, out of how many your plan covers">Devices on your plan</span><span className="text-slate-600"><b className="text-slate-900">{activeCount.toString()}</b> of {activeLimit.toString()}{due && sub && BigInt(sub.account.device_limit) > activeLimit && <> · {sub.account.device_limit} after activation</>}</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Device slots in use" aria-valuemin={0} aria-valuemax={Number(activeLimit)} aria-valuenow={Number(activeCount)}>
           <div className="h-full rounded-full bg-[#4DA2FF]" style={{ width: `${activeLimit > BigInt(0) ? Math.min(100, Number(activeCount * BigInt(100) / activeLimit)) : 0}%` }} />
         </div>
@@ -156,7 +158,7 @@ function Billing() {
           </details>
           <details className="group w-full"><summary className={tabs}>Receipts for accounting{chevron}</summary>
             <div className="space-y-2 px-3 pb-3 pt-1 text-sm">
-              <p className="text-slate-500">Company details are used for this download only. Chain records prove deposits, collections and refunds; these exports are not tax invoices.</p>
+              <p className="text-slate-500">Company details are used for this download only. These exports are not tax invoices.</p>
               <div className="grid gap-2 sm:grid-cols-3"><label>Company<input className={input} value={company} onChange={e => setCompany(e.target.value)} /></label><label>Company address<input className={input} value={address} onChange={e => setAddress(e.target.value)} /></label><label>Tax ID<input className={input} value={taxId} onChange={e => setTaxId(e.target.value)} /></label></div>
               {receipts.error && <p role="alert">Receipt history unavailable: {receipts.error.message}</p>}
               {receipts.data && <><button className={button} disabled={!company.trim()} onClick={() => { const url = URL.createObjectURL(new Blob([receiptsCsv(receipts.data!, company, address, taxId, sub.symbol)], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'suifleet-subscription-receipts.csv'; a.click(); URL.revokeObjectURL(url); }}>Download CSV receipts</button>
@@ -201,17 +203,17 @@ function Billing() {
       </PlansWrap>
       {!wallet && <p>Connect a wallet to prepay a plan or review your subscription.</p>}
       <div className="space-y-2 border-t pt-4 text-xs text-slate-500">
-        <p>Plans cover device slots only; your device operating budget is separate. Device reporting, uploads and storage are paid from the <a href="/budget/" className="underline">device operating budget</a>; extra reporting, data and encrypted delivery are priced in Fleet settings. This deployment’s checkout and settings tariffs do not establish the all-in commercial offer. Need more capacity or a written quote? <a href="https://suifleet.io/contact/" className="underline">Contact</a> us.</p>
+        <p>Plans cover how many devices you can have. What devices do (reports, uploads and storage) is paid from <a href="#funds" className="underline">funds for your devices</a> below; reporting options are priced in <a href="/settings/" className="underline">Settings</a>. Need more capacity or a written quote? <a href="https://suifleet.io/contact/" className="underline">Contact</a> us.</p>
         <details><summary className="cursor-pointer font-medium text-slate-600">Price list and terms</summary>
           <div className="mt-2 space-y-2">
             {price.error && <p role="alert">{price.error}</p>}
             {price.table && <><div className="overflow-x-auto"><table className="w-full text-left"><thead className="text-slate-500"><tr><th className="py-1 pr-3">Devices</th><th className="pr-3">Per device / month</th><th className="pr-3">Full tier, monthly</th><th>Full tier, annual</th></tr></thead><tbody className="divide-y text-slate-700">
               {price.table.base.tiers.map(t => <tr key={t.upToDevices}><td className="py-1 pr-3">Up to {t.upToDevices.toLocaleString('en-US')}</td><td className="pr-3">${t.usdPerDeviceMonth}</td><td className="pr-3">${planUsd(t.upToDevices, false).toFixed(2)}</td><td>${planUsd(t.upToDevices, true).toFixed(2)}</td></tr>)}
             </tbody></table></div>
-            <p>Graduated tiers. Monthly minimum ${price.table.base.monthlyMinimumUsd}; annual prepay discount {price.table.base.annualPrepayDiscountPercent}%. Monthly terms are 30 days; annual terms are 365 days. Custom capacity needs a reviewed quote. Source: {price.table.source.replace(/docs\/[A-Za-z0-9_./-]+/g, 'SuiFleet')}.</p></>}
-            {quote && <p>Conversion for the selected plan: {quote.source}, {new Date(quote.observedAt).toISOString()}, ${quote.usdPerCoin} USD per {quote.symbol}. The coin price is fixed for the purchased term.</p>}
-            {config.data && <p className="break-all">Payments go to the treasury pinned in this deployment’s manifest: <code>{config.data.treasury}</code>{label.data && <> ({label.data})</>}. No SuiNS lookup chooses the recipient.</p>}
-            <p>Opening and renewal require a customer administrator, and configured organization protections still apply; this checkout cannot bypass protected-action requirements. Renewal requires a 30-day-old published offer and a settled ended term.</p>
+            <p>Graduated tiers. Monthly minimum ${price.table.base.monthlyMinimumUsd}; annual prepay discount {price.table.base.annualPrepayDiscountPercent}%. Monthly terms are 30 days; annual terms are 365 days. For more capacity, ask us for a quote.</p></>}
+            {quote && <p>Exchange rate for the selected plan: ${quote.usdPerCoin} USD per {quote.symbol}. This rate is fixed for the term you buy.</p>}
+            {config.data && <p className="break-all">Payments go to SuiFleet’s account: <code>{config.data.treasury}</code>{label.data && <> ({label.data})</>}.</p>}
+            <p>Only a customer administrator can buy or renew a plan. You can renew after your current term ends.</p>
           </div>
         </details>
       </div>

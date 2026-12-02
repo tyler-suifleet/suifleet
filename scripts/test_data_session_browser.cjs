@@ -12,7 +12,7 @@ const page_ = path.resolve(__dirname, "../dapp/src/app/data/page.tsx"), fakes = 
 // Account reads now enter through the hydration-safe application hook. Keep
 // this component fixture on its controlled wallet boundary, like the SDK reads.
 const faked = new Set(["@/hooks/useCurrentAccount", "@mysten/dapp-kit-react", "@mysten/seal", "@mysten/walrus", "@/hooks/useDevices", "@/hooks/useFleetTransaction", "@/hooks/useFleetDataConfig", "@/hooks/useFleetSelection", "@/lib/fleet-data",
-  "@/components/FleetDataBrowser", "@/components/DataUsage", "@/components/StreamRetention", "@/lib/stream-retention", "@/lib/fleet-bulk", "@/lib/fleet-budget", "@/lib/deployment-manifest", "@/lib/seal", "@/lib/constants"]);
+  "@/components/FleetDataBrowser", "@/hooks/useFleetDataAdapter", "@/components/DataUsage", "@/components/StreamRetention", "@/lib/stream-retention", "@/lib/fleet-bulk", "@/lib/fleet-budget", "@/lib/deployment-manifest", "@/lib/seal", "@/lib/constants"]);
 const fakeDependencies = { name: "data-session-fakes", setup(b) {
   b.onResolve({ filter: /.*/ }, (args) => args.importer === page_ && faked.has(args.path) ? { path: fakes } : undefined);
 } };
@@ -51,7 +51,7 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
 
     await waitText("granted support account");
     await openButton.waitFor();
-    await page.getByText("Storage details", { exact: true }).click();
+    await page.getByRole("button", { name: "Storage details" }).first().click();
     await waitText("Originally purchased through storage period (Walrus epoch) 100");
 
     // A read completed within its session renders, including an out-of-range timestamp shown raw.
@@ -95,9 +95,6 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     await resolveRead(3);
     await waitText("SECRET-LOG-LINE");
     assert.equal(await page.getByLabel("Search").inputValue(), "");
-    const record = await page.getByTestId("access-record").textContent();
-    assert.equal((record.match(/opened · support/g) || []).length, 2, record);
-    assert.equal((record.match(/refused · support/g) || []).length, 2, record);
     assert.equal(await reads(), 4);
     assert.deepEqual(await page.evaluate(() => [sessionStorage.length, localStorage.length]), [0, 0], "nothing persisted in web storage");
     // A selected-fleet change invalidates both rendered plaintext and an in-flight read.

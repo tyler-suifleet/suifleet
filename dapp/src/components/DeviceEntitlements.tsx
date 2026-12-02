@@ -5,7 +5,6 @@ import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useQuery } from "@tanstack/react-query";
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useFleetTransaction } from "@/hooks/useFleetTransaction";
-import Link from "next/link";
 import { MANIFEST } from "@/lib/deployment-manifest";
 import { normalizeId } from "@/lib/deployment-manifest";
 import { readCustomerEntitlement, registryAdministrator, buildGrantDeviceLimitTx } from "@/lib/customer-entitlements";
@@ -36,18 +35,16 @@ export function DeviceEntitlements() {
       refresh(); setMessage(`Device limit saved for ${current.name}: ${limit}.`);
     } catch { setMessage("Device limit was not confirmed. Check the customer ID, registry administrator, active count and network, then refresh before retrying."); } finally { inFlight.current = false; setBusy(false); }
   }
-  return <section className="space-y-4">
-    <h1 className="text-xl font-semibold">Device capacity</h1>
-    <p>Device capacity is the number of active devices your organization can manage across all its fleets. A new account may need capacity enabled before its first device can be registered. Adding funds to the device operating budget does not add device capacity.</p>
-    {fleet && <p>Organization: {fleet.customerName}<br />Organization ID: <code>{fleet.customerId}</code><br />{fleet.activeDevices.toString()} active devices / {fleet.deviceLimit.toString()} allowed.</p>}
-    <p>{subscriptionSupport ? <>Open <Link className="text-blue-700 underline" href="/billing">Plans and billing</Link> to review available capacity offers and your subscription. If no suitable offer is listed, contact your service administrator.</> : <>Plan checkout is not enabled in this workspace. Share your organization ID with the service administrator—the person who manages this deployment—and ask them to enable or raise your device limit.</>}</p>
-    {!account ? <p>Connect your wallet to verify grant authority.</p> : admin.isError ? <p role="alert">Administrator permissions could not be verified. Refresh before changing a limit.</p> : !isAdmin ? <p>{admin.isPending ? "Checking administrator permissions…" : "Your account can view capacity but cannot change it here. A service administrator must approve changes."}</p> :
-      <form onSubmit={grant} className="space-y-3">
-        <p>Service administrator tools: change a device limit without changing the current data allowance or period. This does not add network funds or buy a subscription.</p>
-        <label className="block">Organization ID<input className="block border p-2 w-full" required value={customerId} onChange={e => setCustomerId(e.target.value)} /></label>
-        <label className="block">Device limit<input className="block border p-2" required inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></label>
-        <button disabled={busy} className="border rounded px-4 py-2" type="submit">{busy ? "Saving…" : "Grant device limit"}</button>
-      </form>}
-    {message && <p role="status">{message}</p>}
+  // Operator-only: customers see plan capacity on Billing; nothing renders for them.
+  if (!isAdmin) return null;
+  return <section aria-labelledby="operator-limit" className="rounded-xl border border-amber-200 bg-amber-50/40 p-5 text-sm shadow-sm">
+    <h2 id="operator-limit" className="font-semibold text-slate-900">Operator: set a customer&apos;s device limit</h2>
+    <p className="mt-1 text-slate-600">Visible only to the service operator. Changes the limit without changing the customer&apos;s data allowance or plan period{subscriptionSupport ? "" : " (plan checkout is not enabled here)"}.</p>
+    <form onSubmit={grant} className="mt-3 flex flex-wrap items-end gap-3">
+      <label className="block">Organization ID<input className="mt-1 block w-80 max-w-full rounded border border-slate-300 p-2" required value={customerId} onChange={e => setCustomerId(e.target.value)} placeholder={fleet?.customerId} /></label>
+      <label className="block">Device limit<input className="mt-1 block w-28 rounded border border-slate-300 p-2" required inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></label>
+      <button disabled={busy} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50" type="submit">{busy ? "Saving…" : "Save limit"}</button>
+    </form>
+    {message && <p role="status" className="mt-2">{message}</p>}
   </section>;
 }

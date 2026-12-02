@@ -2,27 +2,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 export const NAV = [
-  { href: "/get-started", label: "Get started", description: "Connect your account, prepare a device and send its first update." },
-  { href: "/",            label: "Dashboard", description: "See device health, recent updates and active incidents across your fleet." },
-  { href: "/devices",     label: "Devices", description: "Manage your devices and device groups." },
-  { href: "/services",    label: "Device services", description: "See how applications on a device are communicating, storing data and staying in sync." },
-  { href: "/data",        label: "Data", description: "Browse device data, download verified files and manage scoped sharing." },
-  { href: "/enrollment",  label: "Enrollment", description: "Prepare device batches and securely enroll devices with single-use credentials." },
-  { href: "/deployments", label: "Deployments", description: "Review device update history, outcomes and deployment controls." },
-  { href: "/rollouts",    label: "Rollouts", description: "Send updates to a small group first, then expand once device health checks pass." },
-  { href: "/components", label: "Software library", description: "Browse your software library and publish component versions." },
-  { href: "/firmware",    label: "Deploy software", description: "Choose software, select your devices and review an update before deploying." },
-  { href: "/access",      label: "Access policies", description: "Choose which devices and accounts can open private software releases." },
-  { href: "/handover",    label: "Administration", description: "Transfer control of selected devices and resources to another administrator." },
-  { href: "/entitlements", label: "Device capacity", description: "Review how many devices your organization can manage and how to increase that limit." },
-  { href: "/settings",    label: "Fleet settings", description: "Choose when devices check for updates, send health reports and upload data." },
-  { href: "/billing", label: "Plans and billing", description: "Choose capacity, prepay subscriptions and download receipts." },
-  { href: "/budget",      label: "Device and storage budgets", description: "Keep devices funded for activity and storage, with spending limits you control." },
+  { href: "/get-started", label: "Get started", description: "Connect your account, add your first device and send its first update." },
+  { href: "/",            label: "Dashboard", description: "Device health, recent updates and anything that needs attention." },
+  { href: "/devices",     label: "Devices", description: "Your devices and groups. Add new devices here." },
+  { href: "/updates",     label: "Updates", description: "Send software to devices, all at once or gradually, and see past updates." },
+  { href: "/components",  label: "Software", description: "Your software library and who can open private releases." },
+  { href: "/data",        label: "Data", description: "Logs, diagnostics and files your devices uploaded." },
+  { href: "/settings",    label: "Settings", description: "How often devices check in, report health and upload logs." },
+  { href: "/billing",     label: "Billing", description: "Your plan and the funds your devices use." },
 ];
 const NAV_GROUPS = [
-  { label: "Workspace", routes: ["/", "/get-started"] },
-  { label: "Fleet operations", routes: ["/devices", "/services", "/deployments", "/rollouts", "/components", "/firmware", "/data"] },
-  { label: "Administration", routes: ["/enrollment", "/access", "/handover", "/entitlements", "/settings", "/budget", "/billing"] },
+  { label: "Workspace", routes: ["/get-started", "/"] },
+  { label: "Fleet", routes: ["/devices", "/updates", "/components", "/data"] },
+  { label: "Account", routes: ["/settings", "/billing"] },
 ];
 
 export const isActive = (href: string, pathname: string) => href === "/" ? pathname === "/" : pathname.startsWith(href);

@@ -52,10 +52,11 @@ export function useFleetStorage() {
     ? { config, storageId: value.id, budgetId: budget.id, capId: budget.capId, managed: selection.fleet ? { customerId: selection.fleet.customerId, fleetId: selection.fleet.id } : undefined } : undefined;
   const why = reason ?? (budgets.error ? formatStorageQueryError(budgets.error, "Device operating budget")
     : storage.error ? formatStorageQueryError(storage.error)
-    : !budget ? (budgets.isLoading ? "Loading your device operating budget…" : "Create a device operating budget on the Device and storage budgets page first.")
-    : !value ? (storage.isLoading ? "Loading storage budget…" : "Create and fund a storage budget on the Device and storage budgets page first.")
+    : !budget ? (budgets.isLoading ? "Loading your device operating budget…" : "Create a device operating budget on Billing first.")
+    : !value ? (storage.isLoading ? "Loading storage budget…" : "Create and fund a storage budget on Billing first.")
     : undefined);
-  return { budget, loading: budgets.isLoading || storage.isLoading, budgetError: budgets.error, storage: value ?? undefined, config, target, reason: why, refetch: storage.refetch };
+  const setupRequired = !!(storage.data && 'setupRequired' in storage.data && storage.data.setupRequired);
+  return { budget, loading: budgets.isLoading || storage.isLoading, budgetError: budgets.error, storage: value ?? undefined, config, target, reason: why, refetch: storage.refetch, setupRequired };
 }
 
 /** A BlobStore that pays uploads from the fleet's prepaid storage, when the owner has one. */

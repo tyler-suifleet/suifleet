@@ -404,6 +404,7 @@ test-manifest:
 	$(RUN) node scripts/test_fleet_data.cjs
 	$(RUN) node scripts/test_fleet_bulk.cjs
 	$(RUN) node scripts/test_data_browser.cjs
+	$(RUN) node scripts/test_data_list.cjs
 	$(RUN) node scripts/test_data_browser_browser.cjs
 	$(RUN) node scripts/test_compact_archives.cjs
 	$(RUN) node scripts/test_archive_quilt.cjs
@@ -954,3 +955,4 @@ test-fleet-reporting:
 	$(RUN) node scripts/test_fleet_reporting.cjs
 	$(RUN) node scripts/test_evaluation_report_signer.cjs
 	$(RUN) env CHROME_EXECUTABLE=$${CHROME_EXECUTABLE:-/opt/chrome-headless-shell/chrome-headless-shell} node scripts/test_fleet_reporting_browser.cjs
+	$(RUN) env CHROME_EXECUTABLE=$${CHROME_EXECUTABLE:-/opt/chrome-headless-shell/chrome-headless-shell} node scripts/test_fleet_reporting_unset_browser.cjs

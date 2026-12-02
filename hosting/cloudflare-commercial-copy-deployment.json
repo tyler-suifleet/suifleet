@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "provider": "cloudflare-pages",
+  "scope": "website-and-docs",
+  "date": "2026-12-01",
+  "source_revision": "02b8e803c56927bef6225a2e6137215d50596e69",
+  "branch": "main",
+  "release_sha256": {
+    "website": "95b904e14f0f5f82261b544dc95de7b637c0a22bf477fba4aca253bd249cbbfb",
+    "docs": "ba5a0a467890639d9f36693297737564b3b3e414b0ab11d5d9fa925c0b4e3510"
+  },
+  "app_unchanged": true,
+  "projects": {
+    "website": {
+      "project": "suifleet-marketing",
+      "deployment_prefix": "5e4e2579",
+      "url": "https://5e4e2579.suifleet-marketing.pages.dev",
+      "production_branch": "production"
+    },
+    "docs": {
+      "project": "suifleet-docs",
+      "deployment_prefix": "1abf6b03",
+      "url": "https://1abf6b03.suifleet-docs.pages.dev",
+      "production_branch": "production"
+    }
+  },
+  "served_verification": {
+    "method": "SHA-256 of live response bodies compared with sealed public files",
+    "matched": [
+      "https://docs.suifleet.io/",
+      "https://docs.suifleet.io/budget/",
+      "https://docs.suifleet.io/device-client/",
+      "https://docs.suifleet.io/enrollment/",
+      "https://docs.suifleet.io/handover/",
+      "https://docs.suifleet.io/install/",
+      "https://docs.suifleet.io/pi-image/",
+      "https://docs.suifleet.io/search.json",
+      "https://docs.suifleet.io/yocto/",
+      "https://suifleet.io/",
+      "https://suifleet.io/assets/style.css",
+      "https://suifleet.io/contact/",
+      "https://suifleet.io/guide/",
+      "https://suifleet.io/how-it-works/",
+      "https://suifleet.io/pricing/",
+      "https://suifleet.io/privacy/",
+      "https://suifleet.io/security/"
+    ]
+  }
+}

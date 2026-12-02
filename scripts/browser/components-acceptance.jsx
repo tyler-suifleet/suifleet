@@ -5,7 +5,8 @@ import { WALRUS_PUBLISHER } from "../../dapp/src/lib/constants";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ComponentsPage from "../../dapp/src/app/components/page";
-import FirmwarePage from "../../dapp/src/app/firmware/page";
+import { NewUpdate } from "../../dapp/src/components/updates/NewUpdate";
+import { useRolloutActions } from "../../dapp/src/components/updates/useRolloutActions";
 export { fetchDeploymentVersion, buildCreateCatalogTx, buildPublishVersionTx, buildCatalogDeploymentTx } from "../../dapp/src/lib/catalog";
 
 const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -31,6 +32,7 @@ export const useDAppKit = () => ({});
 export const useCurrentNetwork = () => 'testnet';
 export const useCurrentClient = () => client;
 export const useAccessPolicies = () => ({ data: [] });
+export const POLICIES_ENABLED = true;
 export const useDevices = () => ({ data: [{ objectId: "0x123", name: "Acceptance device", arch: "x86_64" }] });
 export const useGroups = () => ({ data: [] });
 const state = { catalogs: location.search.includes("noCatalog") ? [] : [{ objectId: "0xc" }], versions: [], requests: [], calls: [], error: false, delay: location.search.includes("loading") };
@@ -104,5 +106,8 @@ window.componentsAcceptance = {
   loaded() { state.delay = false; state.loaded?.(); },
   async recipe(index) { return JSON.parse(await state.requests[index].body.text()); },
 };
-const Page = location.pathname === "/firmware" ? FirmwarePage : ComponentsPage;
+// The Updates page's New update flow opened from a library deep link, as /updates
+// does for ?componentVersion= (the old /firmware address redirects there).
+function NewUpdateFixture() { return <NewUpdate actions={useRolloutActions()} initialVersionId={new URLSearchParams(location.search).get("componentVersion") ?? undefined} />; }
+const Page = ["/updates", "/firmware"].includes(location.pathname.replace(/\/$/, "")) ? NewUpdateFixture : ComponentsPage;
 createRoot(document.getElementById("root")).render(<QueryClientProvider client={query}><Page /></QueryClientProvider>);

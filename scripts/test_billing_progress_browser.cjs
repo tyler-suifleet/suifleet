@@ -8,7 +8,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
   manifest.treasury_payee = '0x' + '9'.repeat(64);
   manifest.subscription_coins = { USDC: { coin_type: '0xa1ec7fc00a6f40db9693ad1415d0c193ad3906494428cf252621037bd7117e29::usdc::USDC', decimals: 6 }, SUI: { coin_type: '0x' + '0'.repeat(63) + '2::sui::SUI', decimals: 9 } };
   const result = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser', jsx: 'automatic', nodePaths: [path.join(root, 'dapp/node_modules')], alias: { '@': path.join(root, 'dapp/src') }, plugins: [{ name: 'billing-fixture', setup(b) {
-    b.onResolve({ filter: /^(@mysten\/dapp-kit-react|@\/hooks\/(useCurrentAccount|useFleetSelection|useFleetTransaction)|@\/lib\/subscription)$/ }, () => ({ path: entry }));
+    b.onResolve({ filter: /^(@mysten\/dapp-kit-react|@\/hooks\/(useCurrentAccount|useFleetSelection|useFleetTransaction)|@\/lib\/subscription)$/ }, () => ({ path: entry })); b.onResolve({ filter: /^@\/components\/(BillingFunds|DeviceEntitlements)$/ }, a => ({ path: a.path, namespace: 'billing-stub' })); b.onLoad({ filter: /.*/, namespace: 'billing-stub' }, a => ({ contents: `export const ${a.path.split('/').pop()} = () => null;`, loader: 'js' }));
   } }], define: { 'process.env': '{}', 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_DEPLOYMENT_MANIFEST': JSON.stringify(JSON.stringify(manifest)) } });
   const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || '/opt/google/chrome/chrome', headless: true, args: ['--no-sandbox'] });
   try {
@@ -23,8 +23,8 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
       await page.setViewportSize({ width, height: 667 });
       assert.doesNotMatch(await page.locator('body').innerText(), /testnet/i, 'no test-network wording');
       const capacity = page.locator('section', { has: page.getByRole('heading', { name: 'Renew or change plan' }) });
-      assert.match(await capacity.innerText(), /checkout and settings tariffs do not establish the all-in commercial offer/);
-      assert.match(await capacity.innerText(), /your device operating budget is separate/);
+      assert.doesNotMatch(await capacity.innerText(), /all-in commercial offer/, 'no internal pricing disclaimer');
+      assert.match(await capacity.innerText(), /Plans cover how many devices you can have/);
       assert.equal(await capacity.getByRole('link', { name: 'Contact', exact: true }).getAttribute('href'), 'https://suifleet.io/contact/');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }

@@ -35,13 +35,13 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     const visit = mode => page.goto(`http://127.0.0.1:${server.address().port}/${mode}`);
     const update = changes => page.evaluate(c => window.updateAccess(c), changes);
     await visit("unsupported");
-    await page.getByRole("heading", { name: "Access policies", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Who can open private releases", exact: true }).waitFor();
     await page.getByText("Connect your wallet using", { exact: false }).waitFor();
     await page.getByRole("heading", { name: "Private releases are not enabled for this fleet" }).waitFor();
     await update({ connected: true });
     assert.equal(await page.getByRole("button", { name: "Create policy" }).count(), 0);
     await visit("missing"); await update({ connected: true });
-    await page.getByRole("heading", { name: "Encryption key servers are not configured" }).waitFor();
+    await page.getByRole("heading", { name: "Private uploads are not set up yet" }).waitFor();
     await page.getByText("No policies administered", { exact: false }).waitFor();
     await update({ state: "loading" }); await page.getByText("Loading policies you administer…").waitFor();
     await update({ state: "error" }); await page.getByRole("button", { name: "Retry policies" }).click();

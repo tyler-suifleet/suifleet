@@ -8,6 +8,7 @@ import { UpgradeCapBcs } from "./move-bcs";
 import { configuredDataFleets, FleetDataBcs, readFleetData, readDeviceData, type FleetDataConfig } from "./fleet-data";
 import { DEFAULT_QUOTA, FleetStorageBcs, fetchAccount, fetchManagedBudget, storageConfig } from "./fleet-budget";
 import type { NamedFleet } from "./customer-fleets";
+import { SEAL_SETTINGS } from "./seal";
 
 /** One reviewed package release for all customers, never a per-fleet build list. */
 export interface ReportingRelease { packageId: string; upgradeCapId: string; storagePackageId: string; storageUpgradeCapId: string }
@@ -103,7 +104,9 @@ export async function resolveFleetStorageRelease(client: SuiGrpcClient, fleet: N
   const release = reportingRelease();
   if (!release) return legacy;
   const reporting = await resolveFleetReporting(client, fleet, release);
-  if (!reporting || reporting.packageId !== release.packageId) return legacy;
+  // A fleet without reporting must create its storage through reporting setup, on the current release.
+  if (!reporting) return { ...legacy, setupRequired: true };
+  if (reporting.packageId !== release.packageId) return legacy;
   const origins = await releaseOrigins(client, release);
   const resolved = storageConfig(MANIFEST?.network, release.storagePackageId);
   if (!resolved.config) return { ...resolved, storageId: undefined as string | undefined };
@@ -148,5 +151,35 @@ export async function reportingClientSettings(client: SuiGrpcClient, fleet: Name
   return '# Merge into /etc/suifleet/config.toml; preserve device keys and journals.\n# Requires this deployment.json and the existing registered device identity.\n# Merge budget_id into any existing [budget] section; retain its draw settings.\n' +
     `[budget]\nbudget_id = "${id(config.budgetId)}"\n\n[fleet_data]\n` +
     Object.entries(values).map(([key, value]) => `${key} = "${id(value)}"`).join("\n") +
-    `\n\n[fleet_data.managed]\ncustomer_id = "${id(fleet.customerId)}"\nfleet_id = "${id(fleet.id)}"\n`;
+    `\n\n[fleet_data.managed]\ncustomer_id = "${id(fleet.customerId)}"\nfleet_id = "${id(fleet.id)}"\n` +
+    await archiveSettings(client, fleet, config.storageId);
+}
+
+/** Paths and reviewed codec digest of the suifleet-node and suifleet-walrus-codec image packages.
+ * Keep DEVICE_CODEC_SHA256 equal to SUIFLEET_CODEC_SHA256[walrus-device-codec.cjs] in
+ * suifleet-edge/meta-suifleet/recipes-edge/suifleet-walrus-codec (test_fleet_reporting checks it). */
+export const DEVICE_NODE = "/usr/lib/suifleet/node/bin/node";
+export const DEVICE_CODEC = "/usr/lib/suifleet/walrus-codec/walrus-device-codec.cjs";
+export const DEVICE_CODEC_SHA256 = "4bdf599f13185393ca20d89a8c8ba6330e96fe596fa4028d91ae9de76972d423";
+
+/** Logs, diagnostics archives and confidential delivery. Without these sections a device
+ * never collects logs or answers a diagnostics request. */
+async function archiveSettings(client: SuiGrpcClient, fleet: NamedFleet, storageId: string) {
+  const storage = await resolveFleetStorageRelease(client, fleet);
+  if (!storage.config || !storage.storageId || id(storage.storageId) !== id(storageId) || !SEAL_SETTINGS)
+    return "\n# Logs and diagnostics are not included: this workspace's storage or encryption service is not configured.\n";
+  const servers = await Promise.all(SEAL_SETTINGS.keyServers.map(k => client.getObject({ objectId: k.objectId })));
+  const packages = new Set(servers.map(({ object }) => id(object.type.split("::")[0])));
+  if (packages.size !== 1 || !servers.every(({ object }) => object.type.endsWith("::key_server::KeyServer"))) throw Error("Encryption key servers are misconfigured; contact your service administrator");
+  const keyServerPackage = [...packages][0];
+  const keyServers = `[${SEAL_SETTINGS.keyServers.map(k => `{ object_id = "${id(k.objectId)}", weight = ${k.weight} }`).join(", ")}]`;
+  const c = storage.config;
+  return `\n# Log collection and owner/support diagnostics (encrypted, stored in this fleet's prepaid storage).\n` +
+    `[logs]\ninterval_seconds = 60\nmax_lines_per_interval = 512\nbuffer_max = 256\n\n` +
+    `[fleet_data.archives]\nstorage_package = "${id(c.packageId)}"\nstorage_type_origin = "${id(c.storageOrigin ?? c.packageId)}"\n` +
+    `system_id = "${id(c.walrus.system)}"\nwalrus_package = "${id(c.walrus.walrusPackage)}"\n` +
+    `key_server_package = "${keyServerPackage}"\nkey_servers = ${keyServers}\nthreshold = ${SEAL_SETTINGS.threshold}\n` +
+    `node = "${DEVICE_NODE}"\ncodec = "${DEVICE_CODEC}"\ncodec_sha256 = "${DEVICE_CODEC_SHA256}"\n\n` +
+    `# Confidential (encrypted) releases. Replace any existing [seal] section.\n` +
+    `[seal]\nmode = "optional"\nkey_server_package = "${keyServerPackage}"\nkey_servers = ${keyServers}\nmin_threshold = ${SEAL_SETTINGS.threshold}\n`;
 }

@@ -33,8 +33,8 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
         <StatCard label={healthTile.label} value={dl ? "—" : healthTile.value} hint={dl ? undefined : healthTile.hint} href="/devices" />
         <StatCard label="Device groups" value={gl ? "—" : groups.length} href="/devices" />
-        <StatCard label="Deployments" value={depl ? "—" : deployments.length} href="/deployments" />
-        <StatCard label="Active deployments" value={depl ? "—" : admissionTile.active} hint={depl ? undefined : admissionTile.hint} href="/deployments" />
+        <StatCard label="Updates" value={depl ? "—" : deployments.length} href="/updates" />
+        <StatCard label="Active deployments" value={depl ? "—" : admissionTile.active} hint={depl ? undefined : admissionTile.hint} href="/updates" />
       </div>
 
       {/* Active incidents (SF-020): derived in this browser from verified telemetry and receipts.
@@ -51,28 +51,28 @@ export default function DashboardPage() {
                 <span className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${a.severity === "critical" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
                   {a.severity}
                 </span>
-                <Link href={deviceHref("/services/", a.deviceId)} className="font-medium hover:underline">{a.deviceName}</Link>
+                <Link href={`${deviceHref("/devices/", a.deviceId)}#services`} className="font-medium hover:underline">{a.deviceName}</Link>
                 <span className="text-gray-600"> — {a.message}</span>
                 <p className="text-xs text-gray-400 mt-0.5">{a.action}</p>
               </li>
             ))}
-            {alerts.items.length > 20 && <li className="py-2 text-xs text-gray-400">{alerts.items.length - 20} more (filter by device on the Services page)</li>}
+            {alerts.items.length > 20 && <li className="py-2 text-xs text-gray-400">{alerts.items.length - 20} more (open a device on the Devices page to see its alerts)</li>}
           </ul>
         )}
         <p className="mt-2 text-xs text-gray-400">
           Based on verified device reports and update results. A failed update stays an active incident until the device confirms that a newer update is running.
           {!depl && failedResults > 0 && (
-            <> Deployment history keeps {failedResults} failed device result{failedResults === 1 ? "" : "s"}: <Link href="/deployments" className="hover:underline">view deployments</Link>.</>
+            <> Deployment history keeps {failedResults} failed device result{failedResults === 1 ? "" : "s"}: <Link href="/updates" className="hover:underline">view update history</Link>.</>
           )}
         </p>
       </Section>
 
       {/* Recent deployments */}
-      <Section title="Recent deployments" action={{ label: "View all", href: "/deployments" }}>
+      <Section title="Recent deployments" action={{ label: "View all", href: "/updates" }}>
         {depl ? (
           <TableSkeleton cols={4} rows={3} />
         ) : deployments.length === 0 ? (
-          <Empty msg="No deployments yet." cta={{ label: "Deploy firmware", href: "/firmware" }} />
+          <Empty msg="No deployments yet." cta={{ label: "Send an update", href: "/updates" }} />
         ) : (
           <table className="w-full text-sm">
             <thead>

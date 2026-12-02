@@ -16,7 +16,10 @@ The build uses src/layout.html, src/site.json and src/pages/*.html. Guide text
 comes from guide/steps.json. Output is sorted and timestamp-free with SHA256SUMS.
 For an optional browser check, run `node site/tests/render.cjs` after building;
 it uses the console’s installed Playwright and `CHROME_EXECUTABLE` if set, checks
-nine pages at 375/390/1280px, and saves screenshots for visual review.
+every page at 375/390/1280px, and saves screenshots for visual review. It also
+asserts that every page except Docs fits one viewport without vertical scrolling
+at 1280×800 and 1440×900 (and at 375×667, except the pages it lists as allowed
+to scroll on phones). Keep pages short: cut or link out rather than add sections.
 
 CI builds twice, compares bytes, and checks internal links/fragments, repository
 paths, allowed HTTPS link hosts, page metadata and checksums. External URLs are

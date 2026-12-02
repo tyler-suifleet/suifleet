@@ -22,7 +22,7 @@
     {
       "source": "docs/CUSTOMER_COMPONENTS.md",
       "slug": "components",
-      "title": "Publish and deploy components",
+      "title": "Publish software and send updates",
       "group": "Operators"
     },
     {
@@ -100,7 +100,7 @@
     {
       "source": "docs/CUSTOMER_ACCESS_POLICIES.md",
       "slug": "access-policies",
-      "title": "Access policies",
+      "title": "Who can open private releases",
       "group": "Administrators"
     },
     {
@@ -112,13 +112,13 @@
     {
       "source": "docs/CUSTOMER_FLEET_SETTINGS.md",
       "slug": "fleet-settings",
-      "title": "Fleet settings",
+      "title": "Device reporting settings",
       "group": "Administrators"
     },
     {
       "source": "docs/CUSTOMER_BUDGET.md",
       "slug": "budget",
-      "title": "Device and storage budgets",
+      "title": "Funds for your devices",
       "group": "Administrators"
     },
     {
@@ -130,7 +130,7 @@
     {
       "source": "docs/CUSTOMER_HANDOVER.md",
       "slug": "handover",
-      "title": "Fleet handover",
+      "title": "Transfer fleet ownership",
       "group": "Administrators"
     }
   ]

@@ -64,7 +64,8 @@ The address depends on the Google account, OAuth audience and Enoki app salt.
 Keep account recovery and MFA current. Losing the account or access to its salt
 service can prevent recovery; creating a different app/client/salt can produce a
 different address. SuiFleet cannot reset ownership. While access remains, use the
-Fleet handover (`/handover`) flow described in [FLEET_HANDOVER.md](FLEET_HANDOVER.md)
+Transfer fleet ownership flow (Settings → Advanced, `/settings/#transfer-ownership`;
+the old `/handover` address redirects there) described in [FLEET_HANDOVER.md](FLEET_HANDOVER.md)
 to move to an extension wallet or native multisig. The recipient must sign its
 confirmation before the source executes any transfer; a typed address alone does
 not establish control. Verify signing and recovery first. Inventory device owner
@@ -98,7 +99,8 @@ shows the full signing address and network beside the submit button. Essential
 custody guidance stays visible; longer zkLogin/session/business-custody text and
 faucet guidance are behind disclosures. Recipient-confirmed fleet handover moved
 to a collapsed **Advanced: move fleet ownership** section that keeps every
-recipient/authority/partial-cutover warning beside the `/handover` link.
+recipient/authority/partial-cutover warning beside the link to
+`/settings/#transfer-ownership`.
 
 A nonzero gas balance enables registration; it does not promise sufficient gas.
 The wallet estimates the actual cost. Fund using a same-network SUI transfer or a

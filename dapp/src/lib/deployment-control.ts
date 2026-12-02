@@ -93,14 +93,14 @@ export async function readRecurringWindow(client: Pick<SuiGrpcClient, "getDynami
   return deployment_manager_RecurringWindowBcs.parse(field.dynamicField.value.bcs);
 }
 export function controlReason(c: DeploymentControl, now = Date.now(), recurring?: RecurringWindow | null): string {
-  if (c.state === 2) return "Cancelled permanently; admitted applies may finish";
-  if (BigInt(c.expires_ms) !== BigInt(0) && BigInt(now) >= BigInt(c.expires_ms)) return "Expired; create a new deployment for devices that missed it";
-  if (c.state === 1) return "Paused; resume to admit waiting devices";
-  if (BigInt(now) < BigInt(c.not_before_ms)) return "Scheduled; waiting for not-before time";
-  if (BigInt(c.window_end_ms) !== BigInt(0) && (BigInt(now) < BigInt(c.window_start_ms) || BigInt(now) >= BigInt(c.window_end_ms))) return "Outside maintenance window; edit window to admit devices";
+  if (c.state === 2) return "Cancelled. Devices that had already started will finish.";
+  if (BigInt(c.expires_ms) !== BigInt(0) && BigInt(now) >= BigInt(c.expires_ms)) return "Ended. Send a new update to reach devices that missed it.";
+  if (c.state === 1) return "Paused. Resume to let waiting devices update.";
+  if (BigInt(now) < BigInt(c.not_before_ms)) return "Scheduled. Waiting for the start time.";
+  if (BigInt(c.window_end_ms) !== BigInt(0) && (BigInt(now) < BigInt(c.window_start_ms) || BigInt(now) >= BigInt(c.window_end_ms))) return "Waiting for the maintenance window.";
   if (recurring) {
-    try { validateRecurring(recurring); } catch { return `Recurring window uses an unsupported timezone (${recurring.timezone}); devices defer`; }
-    if (!recurringActive(recurring, now)) return "Outside recurring maintenance window; devices wait for the next opening";
+    try { validateRecurring(recurring); } catch { return `The maintenance window uses an unsupported time zone (${recurring.timezone}), so devices are waiting.`; }
+    if (!recurringActive(recurring, now)) return "Waiting for the next maintenance window.";
   }
-  return BigInt(c.notice_ms) > BigInt(0) ? "Active; devices wait for their durable advance notice" : "Active; eligible for admission";
+  return BigInt(c.notice_ms) > BigInt(0) ? "Active. Devices update after their advance notice." : "Active. Devices update at their next check.";
 }

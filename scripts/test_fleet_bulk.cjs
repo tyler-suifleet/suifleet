@@ -42,6 +42,20 @@ async function signed(value, signer = key) {
   ['extra record fields', { records: [{ source: 'daemon', line: 'line', secret: 'private' }] }],
  ]) await assert.rejects(bulk.verifyArchive(await signed({ ...archive, ...edit }), config, device, anchor), undefined, name);
  await assert.rejects(bulk.verifyArchive(await signed(archive, Ed25519Keypair.generate()), config, device, anchor));
+ // Logs uploaded as ordinary files: reserved stream + vendor content type, own signature and bindings.
+ assert.equal(bulk.logFileStream('logs', 'application/vnd.suifleet.logs+json'), 'logs');
+ assert.equal(bulk.logFileStream('logs', 'application/json'), undefined, 'content type must match the stream');
+ assert.equal(bulk.logFileStream('camera', 'application/vnd.suifleet.logs+json'), undefined);
+ assert.deepEqual(await bulk.verifyLogFile(valid, config, device, 'logs'), archive);
+ const diag = { ...archive, reason: 'diagnostics' };
+ assert.equal((await bulk.verifyLogFile(await signed(diag), config, device, 'diagnostics')).reason, 'diagnostics');
+ for (const [name, bytes, stream] of [
+  ['stream substitution', valid, 'crash'], ['foreign device', await signed({ ...archive, device_id: id('0x99') }), 'logs'],
+  ['foreign fleet', await signed({ ...archive, fleet_id: id('0x99') }), 'logs'], ['foreign chain', await signed({ ...archive, chain_identifier: 'deadbeef' }), 'logs'],
+  ['signer claim mismatch', await signed({ ...archive, signer: Ed25519Keypair.generate().toSuiAddress() }), 'logs'],
+  ['unknown field', await signed({ ...archive, token: 'private' }), 'logs'],
+  ['invalid record', await signed({ ...archive, records: [{ source: 'unknown', line: 'x' }] }), 'logs'],
+ ]) await assert.rejects(bulk.verifyLogFile(bytes, config, device, stream), undefined, name);
  const tampered = JSON.parse(new TextDecoder().decode(valid));
  tampered.message = Buffer.from(JSON.stringify({ ...archive, dropped_lines: 1 })).toString('base64');
  await assert.rejects(bulk.verifyArchive(new TextEncoder().encode(JSON.stringify(tampered)), config, device, anchor));

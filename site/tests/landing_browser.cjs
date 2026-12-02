@@ -17,8 +17,9 @@ const {chromium}=require('../../dapp/node_modules/playwright');
    await page.goto('https://landing.test/');await page.evaluate(()=>document.fonts.ready);
    assert.equal(await page.locator('script').count(),0,'landing navigation must not depend on a site script');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'document overflow at '+width);
-   assert.equal(await page.locator('.hero').getByRole('link',{name:'Start with one device',exact:true}).getAttribute('href'),'/guide/');
-   assert.equal(await page.locator('.hero').getByRole('link',{name:'Watch how it works →',exact:true}).getAttribute('href'),'/how-it-works/');
+   assert.equal(await page.locator('.hero').getByRole('link',{name:'Open console',exact:true}).getAttribute('href'),'https://app.suifleet.io/');
+   assert.equal(await page.locator('.hero').getByRole('link',{name:'See pricing',exact:true}).getAttribute('href'),'/pricing/');
+   assert.equal(await page.locator('.hero').getByRole('link',{name:'Follow the guide',exact:true}).getAttribute('href'),'/guide/');
    if(width<=960) {
     const summary=page.locator('.mobile-menu summary');await summary.focus();await page.keyboard.press('Enter');
     const nav=page.getByRole('navigation',{name:'Mobile navigation'});assert.equal(await nav.isVisible(),true);
@@ -31,7 +32,7 @@ const {chromium}=require('../../dapp/node_modules/playwright');
     await summary.focus();await page.keyboard.press('Enter');assert.equal(await nav.isVisible(),false);
     if(width<=560) {
      assert.ok(await page.locator('.site-header').evaluate(e=>e.getBoundingClientRect().height<=90),'header should fit one row');
-     for(const selector of ['.hero .lead','.copy .lead','.closing .lead'])
+     for(const selector of ['.hero .lead','.hero-note','.benefits b'])
       for(const item of await page.locator(selector).all())assert.ok(await item.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=15),selector+' body copy too small');
     }
     if(shots)await page.screenshot({path:path.join(shots,`landing-${width}.png`),fullPage:true});
@@ -55,9 +56,9 @@ const {chromium}=require('../../dapp/node_modules/playwright');
    });
    await page.goto('https://landing.test/');await page.evaluate(()=>document.fonts.ready);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'phone homepage must fit one viewport');
-   for(const selector of ['.hero h1','.hero .lead','.hero .cta-row','.hero .tile','.mobile-landing-links'])
+   for(const selector of ['.hero h1','.hero .lead','.hero .cta-row','.hero-note'])
     assert.ok(await page.locator(selector).evaluate(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight+1}),selector+' must be visible without scrolling');
-   await page.getByRole('link',{name:'Explore product',exact:true}).click();
+   await page.getByRole('link',{name:'explore the product',exact:true}).click();
    await page.getByRole('heading',{name:'Built around your fleet.',exact:true}).waitFor();
    assert.equal(await page.getByRole('heading',{name:'Roll out in stages.',exact:true}).isVisible(),true,'longer explanations remain accessible');
    await context.close();console.log(`PASS single-screen landing ${width}x${height} and product details navigation`);

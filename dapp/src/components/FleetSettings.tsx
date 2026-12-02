@@ -19,7 +19,7 @@ import {
 } from "@/lib/fleet-settings-cost";
 import { SETTINGS_BOUNDS, fetchFleetSettings, settingsSupported, type FleetSettings } from "@/lib/fleet-settings";
 import { settingsSaver } from "@/lib/fleet-settings-tx";
-import { MEASURED, formatToken, rescaled } from "@/lib/network-costs";
+import { formatToken, rescaled } from "@/lib/network-costs";
 
 const TITLES: Record<SettingKey, string> = {
   checkIntervalMs: "Update check",
@@ -172,7 +172,7 @@ function SettingsForm({ table }: { table: PriceTable }) {
           <span><span className="font-medium">{o.label}</span>{o.default && <span className="ml-2 text-xs text-slate-500">Recommended</span>}{reason && <span className="block text-xs">{reason}</span>}</span>
         </label>;
       })}</div>
-      <details className="text-xs text-slate-500"><summary>Compare estimated costs for these options</summary><div className="overflow-x-auto">
+      <details className="text-xs text-slate-500"><summary>Compare monthly costs</summary><div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead><tr className="text-left">
           <th className="p-1">Option</th><th className="p-1">Usage per device</th>
@@ -242,43 +242,42 @@ function SettingsForm({ table }: { table: PriceTable }) {
     </div>}
 
     <p className="text-xs text-gray-600">Estimated costs can change. Your account approval app shows the actual network fee before you confirm.</p>
-    <details className="text-xs text-gray-700 border rounded p-2" data-testid="quote"><summary>Technical cost assumptions and exchange rates</summary>
-      <p>Gas: {quote.referenceGasPrice.toString()} MIST per unit, {quote.gasSource}, {quoteDate(quote.gasObservedAt)}{gasError ? ` (live read failed: ${formatStorageQueryError(gasError, "Gas price")})` : ""}. A deployment receipt costs about {formatToken(fee.receiptNetMist)} SUI and a health report {formatToken(fee.recurringHealthNetMist)} SUI at this price: controlled update-result and test-network health measurements with computation rescaled from {MEASURED.referenceGasPrice.toString()} MIST.</p>
-      <p>Walrus: {quote.walrusStoragePrice.toString()} FROST per MiB-epoch and {quote.walrusWritePrice.toString()} per MiB written, {quote.walrusSource}, {quoteDate(quote.walrusObservedAt)}{walrusError ? ` (live read failed: ${formatStorageQueryError(walrusError, "Walrus price")})` : ""}. Epochs here last {epochDays(NETWORK)} day(s).</p>
+    <details className="text-xs text-gray-700 border rounded p-2" data-testid="quote"><summary>Advanced: prices used for these estimates</summary>
+      <p>Network fee rate: {quote.referenceGasPrice.toString()} MIST per unit, {quote.gasSource}, {quoteDate(quote.gasObservedAt)}{gasError ? ` (live read failed: ${formatStorageQueryError(gasError, "Gas price")})` : ""}. An update result costs about {formatToken(fee.receiptNetMist)} SUI and a health report {formatToken(fee.recurringHealthNetMist)} SUI.</p>
+      <p>Storage price: {quote.walrusStoragePrice.toString()} FROST per MiB-epoch and {quote.walrusWritePrice.toString()} per MiB written, {quote.walrusSource}, {quoteDate(quote.walrusObservedAt)}{walrusError ? ` (live read failed: ${formatStorageQueryError(walrusError, "Walrus price")})` : ""}.</p>
       <p>USD: SUI ${quote.usd.SUI}, WAL ${quote.usd.WAL}, {quote.usdSource}, {quoteDate(quote.usdObservedAt)}.{" "}
         <button type="button" className="underline" disabled={usdLoading} onClick={() => void refreshUsd()}>Fetch live USD prices from CoinGecko</button>
         {usdError && <span role="alert"> {usdError}</span>}</p>
-      <p>Estimates, not quotes: the wallet shows each transaction&apos;s actual cost before approval.</p>
     </details>
 
     {result.deposit && shortfall && <div className="border rounded p-2 text-xs" data-testid="deposit">
       <h3 className="font-semibold">Recommended deposit for {months} month(s) of these settings</h3>
       <p>{formatToken(result.deposit.suiDepositMist)} SUI (device activity and starting balances, with 20% headroom) and {formatToken(result.deposit.walDepositFrost)} WAL (storage and uploads), about {usd(result.deposit.usd.total)}.</p>
-      <p>Your device operating budget holds {budget ? `${formatToken(budget.balance)} SUI` : "nothing yet (no budget)"}{walCounted ? `; your storage budget holds ${storage ? `${formatToken(storage.walBalance)} WAL` : "nothing yet"}` : "; this deployment has no storage budget, so Walrus fees are paid by each upload's wallet"}.</p>
+      <p>Your device operating budget holds {budget ? `${formatToken(budget.balance)} SUI` : "nothing yet (no budget)"}{walCounted ? `; your storage budget holds ${storage ? `${formatToken(storage.walBalance)} WAL` : "nothing yet"}` : "; this deployment has no storage budget, so storage fees are paid by whoever uploads"}.</p>
       {shortfall.enough ? <p role="status">The current deposit covers this plan.</p>
-        : <p>Short by {formatToken(shortfall.suiMist)} SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} WAL` : ""}. <a className="underline" href="/budget/">Deposit on the Device and storage budgets page</a>.</p>}
+        : <p>Short by {formatToken(shortfall.suiMist)} SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} WAL` : ""}. <a className="underline" href="/billing/#funds">Add funds on Billing</a>.</p>}
     </div>}
 
     </details>
     <section className="rounded-xl border border-blue-100 bg-blue-50/60 p-5 space-y-3">
-      <h3 className="font-semibold text-slate-900">Save your changes</h3><p className="text-sm leading-relaxed text-slate-600">Devices apply these settings at their next check. Your wallet shows the network fee before you approve.</p><p className="text-xs leading-relaxed text-slate-500"><strong className="font-medium">Saving settings does not buy a subscription or add money to your budget.</strong> Settings are stored securely on the network alongside your device operating budget.</p>
+      <h3 className="font-semibold text-slate-900">Save your changes</h3><p className="text-sm leading-relaxed text-slate-600">Devices apply these settings at their next check. Your wallet shows the network fee before you approve.</p><p className="text-xs leading-relaxed text-slate-500"><strong className="font-medium">Saving settings does not buy a subscription or add money to your budget.</strong> Your devices read them from the network.</p>
     <div className="space-y-2 text-xs">
       {!account && <p>Connect a wallet to save settings.</p>}
       {saver.reason && <p>{saver.reason}</p>}
       {saved.error && <p role="alert">{formatStorageQueryError(saved.error, "Saved fleet settings")}</p>}
       {saved.data === null && <p data-testid="saved">No settings saved yet: devices keep their local configuration until you save.</p>}
-      {saved.data && <details data-testid="saved"><summary>Current saved reporting and storage settings</summary><p>Saved on chain: checks every {saved.data.checkIntervalMs / 60_000} min, rollout fast checks {saved.data.rolloutCheckIntervalMs ? `every ${saved.data.rolloutCheckIntervalMs / 1000} s` : "off"}, health every {saved.data.healthIntervalMs / 3_600_000} h, archives every {saved.data.archiveIntervalMs / 3_600_000} h kept {saved.data.archiveRetentionEpochs} epoch(s){savedValues(table, saved.data) ? "" : " (not one of the listed options; choosing here replaces it)"}.</p></details>}
+      {saved.data && <p data-testid="saved">Currently saved: checks every {saved.data.checkIntervalMs / 60_000} min, faster checks during updates {saved.data.rolloutCheckIntervalMs ? `every ${saved.data.rolloutCheckIntervalMs / 1000} s` : "off"}, health every {saved.data.healthIntervalMs / 3_600_000} h, log archives every {saved.data.archiveIntervalMs / 3_600_000} h kept {resultRetentionDays(saved.data.archiveRetentionEpochs)} day(s){savedValues(table, saved.data) ? "" : " (not one of the listed options; choosing here replaces it)"}.</p>}
       <button type="button" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40" disabled={!account || !saver.build || !result.settings || mutation.isPending}
         onClick={() => void save(false)}>{mutation.isPending ? "Waiting for approval…" : "Save settings"}</button>
       {warning && shortfall && !shortfall.enough && <div role="alert" className="border border-amber-500 bg-amber-50 rounded p-2 space-y-1">
         <p>Not enough deposit for these settings: the fleet needs {formatToken(shortfall.suiMist)} more SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} more WAL` : ""} to run {months} month(s).
           Devices stop sending health reports and archives when they cannot pay network fees. You have not approved any changes yet.</p>
         <div className="flex gap-2">
-          <a className="underline" href="/budget/">Deposit first</a>
+          <a className="underline" href="/billing/#funds">Deposit first</a>
           <button type="button" className="border rounded px-2 py-1" disabled={mutation.isPending} onClick={() => void save(true)}>Save anyway</button>
         </div>
       </div>}
-      {message && <div><p role="status">Settings saved. Devices apply them at their next check.</p><details><summary>Confirmation details</summary><p className="break-all">{message}</p></details></div>}
+      {message && <p role="status">Settings saved. Devices apply them at their next check.</p>}
       {error && <p role="alert">{error}</p>}
     </div>
     </section>
@@ -291,7 +290,7 @@ export function StorageEndpoints() {
   const [url, setUrl] = useState("");
   const [message, setMessage] = useState("");
   return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3 text-sm text-slate-600"><h3 className="font-semibold text-slate-900">Upload connections</h3>
-    <p>Publishers receive the bytes you upload. Only add a service you trust. This override lasts for this tab session; fleet-paid storage keeps its own route.</p>
+    <p>Most customers never need this. Only add an upload service you trust. It applies to this browser tab only.</p>
     <label>Publisher URL<input type="url" className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-500 focus:outline-blue-500" value={url} onChange={e => setUrl(e.target.value)} /></label>
     <button type="button" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" onClick={() => { try { setMessage(`Added ${addSessionPublisher(url)} for this session; it will be tried first.`); setUrl(""); setPublishers(sessionEndpoints()); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); } }}>Add publisher for session</button>
     <ul>{publishers.map(endpoint => <li key={endpoint}>{endpoint} <button type="button" onClick={() => { try { removeSessionPublisher(endpoint); setPublishers(sessionEndpoints()); setMessage(`Removed ${endpoint}`); } catch (e) { setMessage(String(e)); } }}>Remove publisher</button></li>)}</ul>

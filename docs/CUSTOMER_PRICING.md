@@ -10,8 +10,8 @@ Use SuiFleet's pricing information to plan, then get confirmed terms before you 
 ## Steps
 
 1. Review the [pricing page](https://suifleet.io/pricing/) and request a written quote for the service scope you need.
-2. Enter realistic workload assumptions in **Fleet settings** and **Device and storage budgets**. Compare per-device and fleet totals.
-3. Before you approve a deposit, check the amount, network and actual transaction fee in your wallet. Saving settings does not add funds or buy a subscription.
+2. Enter realistic workload assumptions in **Settings** → **Device reporting** and in the planner under **Billing** → **Funds for your devices**. Compare per-device and fleet totals.
+3. Before you approve a deposit, check the amount, network and actual transaction fee in your wallet. Saving settings does not add funds or buy a plan.
 4. Monitor balance, storage expiry and usage. Revisit your assumptions as your fleet changes.
 
 ## Expected result

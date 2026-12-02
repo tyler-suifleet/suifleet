@@ -1,4 +1,4 @@
-export { buildCreateCustomerTx, buildCreateFleetTx, selectionKey, selectFleet } from "../../dapp/src/lib/customer-fleets";
+export { buildCreateCustomerTx, buildCreateFleetTx, fleetLabel, selectionKey, selectFleet } from "../../dapp/src/lib/customer-fleets";
 export type { NamedFleet } from "../../dapp/src/lib/customer-fleets";
 import type { NamedFleet } from "../../dapp/src/lib/customer-fleets";
 import { state, A, deviceIds } from "./customer-wallet-browser";

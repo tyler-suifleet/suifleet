@@ -225,7 +225,7 @@ const commands = (tx) => tx.getData().commands;
   }
   assert.equal(e.recoverInterruptedRegistrations(interrupted, laggingEvents), interrupted, "an incomplete event index also blocks manual reset");
   assert.equal(e.recoverInterruptedRegistrations(interrupted, visible).entries[0], interrupted.entries[0], "freshly visible registration cannot be reset");
-  const page = fs.readFileSync(path.resolve(__dirname, "../dapp/src/app/enrollment/page.tsx"), "utf8");
+  const page = fs.readFileSync(path.resolve(__dirname, "../dapp/src/components/AddDevices.tsx"), "utf8");
   assert.match(page, /onClick=\{recoverInterrupted\}>Reset interrupted submissions/);
   assert.match(page, /if \(!confirm\(`Reset[\s\S]*TWICE[\s\S]*return;\n\s+jobRef.current = recovered/);
 

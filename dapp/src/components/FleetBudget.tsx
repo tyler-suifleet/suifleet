@@ -2,7 +2,7 @@
 import { storageRemaining } from "@/lib/release-storage";
 import { formatStorageQueryError } from "@/lib/storage-errors";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ import {
   buildSetDeviceSuspendedTx, buildSetPausedTx, buildSwapAndDepositWalTx, buildWithdrawTx, buildWithdrawWalTx, defaultReserve, fetchAccount, fetchAccounts,
   minWalOut, periodUsage, planRefill, readExchange, storageAlerts, storageConfig, swapRoute, type AccountView, type StorageConfig,
 } from "@/lib/fleet-budget";
-import { MEASURED, encodedBlobLength, estimate, formatToken, parseToken, rescaled, runwayDays, type Estimate, type EstimateInput } from "@/lib/network-costs";
+import { MEASURED, encodedBlobLength, estimate, formatToken, parseToken, runwayDays, type Estimate, type EstimateInput } from "@/lib/network-costs";
 import { DEFAULT_PRICE_TABLE } from "@/lib/fleet-pricing";
 import { DEFAULT_WORKLOAD, defaultValues, depositInput, toSettings } from "@/lib/fleet-settings-cost";
 import { quoteDate } from "@/lib/cost-quote";
@@ -58,14 +58,13 @@ export function EstimatePanel({ onEstimate }: { onEstimate?: (estimate: Estimate
   const result = useMemo(() => { try { return { estimate: estimate(input, quote) }; } catch (error) { return { error: (error as Error).message }; } }, [input, quote]);
   useEffect(() => onEstimate?.(result.estimate), [result, onEstimate]);
   const route = swapRoute();
-  const storage = storageConfig();
   const epochDays = NETWORK === "mainnet" ? MEASURED.walrus.mainnetEpochDays : 1;
-  return <div className="space-y-3 text-sm">
+  return <div className="space-y-3 text-sm" data-quote={`${quote.referenceGasPrice.toString()} MIST, ${quote.gasSource}`}>
     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
       <NumberField label="Devices" value={input.devices} onChange={set("devices")} />
-      <NumberField label="Existing protected blobs (all fleet uses)" value={input.existingProtectedBlobs ?? 0} onChange={set("existingProtectedBlobs")} />
+      <NumberField label="Files already stored by this fleet" value={input.existingProtectedBlobs ?? 0} onChange={set("existingProtectedBlobs")} />
       <NumberField label="Months" value={input.months} onChange={set("months")} />
-      <NumberField label="Receipts per device per month" value={input.receiptsPerDeviceMonth} onChange={set("receiptsPerDeviceMonth")} />
+      <NumberField label="Update results per device per month" value={input.receiptsPerDeviceMonth} onChange={set("receiptsPerDeviceMonth")} />
       <NumberField label="Other device transactions per month" value={input.anchorsPerDeviceMonth} onChange={set("anchorsPerDeviceMonth")} />
       <NumberField label="Health summaries per device per month (daily = 31, hourly = 731)" value={input.healthSummariesPerDeviceMonth ?? 0} onChange={set("healthSummariesPerDeviceMonth")} />
       <NumberField label="Releases per month" value={input.releasesPerMonth} onChange={set("releasesPerMonth")} />
@@ -74,24 +73,23 @@ export function EstimatePanel({ onEstimate }: { onEstimate?: (estimate: Estimate
       <NumberField label="Device data stored per month (MiB)" value={input.dataBytesPerDeviceMonth / 1024 / 1024} step={0.1} onChange={set("dataBytesPerDeviceMonth")} />
       <NumberField label={`Storage periods (~${epochDays} day(s) each)`} value={input.storageEpochs} onChange={set("storageEpochs")} />
     </div>
-    {input.serverlessData && <details><summary>Advanced estimate assumptions</summary><p>Defaults follow the default fleet settings (daily health) with log archives disabled; enabling archives in this estimate does not configure the device, and existing fleets keep their on-chain settings. The Fleet settings page sizes this from your chosen settings. Includes observed first-use and recurring health gas plus registration, certification and anchoring for each archive. Cadence and payload growth affect fees; include diagnostic/crash headroom. These Testnet measurements are fixture observations, not a gas ceiling. Migrated v3 storage uses keyed protection without a history scan or fleet-wide slot cap; localnet registration gas stayed flat from 10 to 10,000 protected blobs. Unmigrated v2 storage retains the scan and 1,024-slot limit. Protocol transaction limits and funding still apply.</p></details>}
-    {result.estimate?.protectedCapacity && <p role="status">Projected archives: {result.estimate.protectedCapacity.planned}; existing covered blobs entered: {result.estimate.protectedCapacity.existing}. Migrated v3 storage has no fleet-wide protection slot cap. Archives purchased through their full owner-approved target need no renewal reserve. Releases and recipes still require finite renewal authorization. Check actual coverage, reserves and per-blob expiry before funding.</p>}
+    {result.estimate?.protectedCapacity && <p role="status">Expected log archives: {result.estimate.protectedCapacity.planned}.</p>}
     {result.error && <p role="alert">{result.error}</p>}
     {result.estimate && <div className="my-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-xs font-medium text-slate-600">Recommended activity deposit</p><p className="mt-1 text-xl font-semibold">{sui(result.estimate.suiDepositMist)}</p></div><div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4"><p className="text-xs font-medium text-slate-600">Recommended storage funds</p><p className="mt-1 text-xl font-semibold">{wal(result.estimate.walDepositFrost)}</p></div></div>}
-    {result.estimate && <details><summary>Itemized estimate and provider fees</summary><div className="overflow-x-auto"><table className="w-full text-xs border">
+    {result.estimate && <details><summary>Cost breakdown</summary><div className="overflow-x-auto"><table className="w-full text-xs border">
       <tbody>
         <tr><td className="p-1">Network fees for {result.estimate.deviceTransactions} device reports and {result.estimate.draws} balance refills</td><td className="p-1 text-right">{sui(result.estimate.gasMist)}</td></tr>
         <tr><td className="p-1">Starting device balances (included in the deposit and sent when devices are added)</td><td className="p-1 text-right">{sui(result.estimate.floatsMist)}</td></tr>
         <tr className="font-semibold"><td className="p-1">Network-cost deposit in SUI, with {input.marginPercent}% headroom</td><td className="p-1 text-right">{sui(result.estimate.suiDepositMist)}</td></tr>
-        <tr><td className="p-1">Storage and upload fees for releases{input.dataBytesPerDeviceMonth ? " and device data" : ""} (gross, before any subsidy)</td><td className="p-1 text-right">{wal(result.estimate.walDepositFrost)}</td></tr>
-        <tr><td className="p-1">SUI→WAL swap</td><td className="p-1">{route.explanation}{route.route ? " Exchange fee: none beyond the posted rate; network gas applies." : ""}</td></tr>
+        <tr><td className="p-1">Storage and upload fees for releases{input.dataBytesPerDeviceMonth ? " and device data" : ""} </td><td className="p-1 text-right">{wal(result.estimate.walDepositFrost)}</td></tr>
+        <tr><td className="p-1">Converting SUI to WAL</td><td className="p-1">{route.explanation}{route.route ? " No exchange fee beyond the posted rate; network fees apply." : ""}</td></tr>
         <tr><td className="p-1">Card or on-ramp fees</td><td className="p-1">{FEE_NOTES.onramp}</td></tr>
         <tr><td className="p-1">Regional availability</td><td className="p-1">{FEE_NOTES.regions}</td></tr>
         <tr><td className="p-1">SuiFleet service fee</td><td className="p-1">{FEE_NOTES.service}</td></tr>
         <tr><td className="p-1">Indicative value ({quote.usdSource}, {quoteDate(quote.usdObservedAt)})</td><td className="p-1 text-right">≈ ${result.estimate.usd.total.toFixed(2)}</td></tr>
       </tbody>
     </table></div></details>}
-    <p className="text-xs text-gray-600">This is an estimate. Your approval app shows the actual fee before you confirm. SUI pays for device activity; WAL pays for storage.</p><details className="text-xs text-gray-600"><summary>Technical fee calculations</summary><p>From controlled network measurements rescaled to {quote.referenceGasPrice.toString()} MIST gas ({quote.gasSource}, {quoteDate(quote.gasObservedAt)}): a status receipt costs about {sui(rescaled(quote).receiptNetMist)} net. Walrus {quote.walrusStoragePrice.toString()} FROST per MiB-epoch and {quote.walrusWritePrice.toString()} FROST per MiB written ({quote.walrusSource}, {quoteDate(quote.walrusObservedAt)}). An estimate, not a quote: the wallet shows each transaction&apos;s actual cost. {storage.reason ?? ""}</p></details>
+    <p className="text-xs text-gray-600">This is an estimate. Your wallet shows the actual fee before you confirm. SUI pays for device activity; WAL pays for storage.</p>
   </div>;
 }
 
@@ -171,7 +169,7 @@ function useSubmit() {
 }
 
 /** Create the budget with its first deposit (or deposit more into it). */
-export function DepositForm({ suggestedMist }: { suggestedMist?: bigint }) {
+export function DepositForm({ suggestedMist, compact }: { suggestedMist?: bigint; compact?: boolean }) {
   const account = useCurrentAccount();
   const { budget, isLoading, error: readError } = useFleetBudget();
   const { submit, message, error, pending } = useSubmit();
@@ -181,13 +179,26 @@ export function DepositForm({ suggestedMist }: { suggestedMist?: bigint }) {
   if (isLoading) return <p className="text-xs">Loading your device operating budget…</p>;
   if (readError) return <p role="alert" className="text-xs">Budget unavailable: {readError.message}</p>;
   const value = amount || (suggestedMist ? formatToken(suggestedMist) : "");
-  return <form className="space-y-2 text-xs" onSubmit={(event) => {
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     let mist: bigint;
     try { mist = parseToken(value); } catch (cause) { return void submit(() => { throw cause; }); }
     void submit(() => budget ? buildDepositTx(budget.id, budget.capId, mist)
       : buildCreateBudgetTx(mist, DEFAULT_LIMITS, mist / BigInt(5), account.address));
-  }}>
+  };
+  // The same deposit, laid out for the Get Started/Billing funding block: one field, one primary button.
+  if (compact) return <form className="space-y-3 text-sm" onSubmit={onSubmit}>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <label className="block flex-1 font-medium text-slate-700">Amount to add (SUI)
+        <input inputMode="decimal" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6fd1]" value={value} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      <button className="inline-flex items-center justify-center rounded-lg bg-[#1f6fd1] px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-[#185bb0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6fd1] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600" disabled={pending}>{pending ? "Adding…" : "Add funds"}</button>
+    </div>
+    {budget && <p className="text-slate-600">Device funds now: {sui(budget.balance)}</p>}
+    {message && <p role="status" className="text-green-800">{message}</p>}
+    {error && <p role="alert" className="text-red-800">{error}</p>}
+  </form>;
+  return <form className="space-y-2 text-xs" onSubmit={onSubmit}>
     <p>{budget ? `Device operating budget balance: ${sui(budget.balance)}.` : "No device operating budget yet. Your first deposit creates one that your account manages."} This budget is separate from your account balance. Devices can use it only within the spending limits you set.</p>
     <label className="block">{budget ? "Deposit (SUI)" : "Initial deposit (SUI)"} <input className="border p-1" value={value} onChange={(e) => setAmount(e.target.value)} /></label>
     <button className="bg-blue-600 text-white rounded px-2 py-1 disabled:opacity-40" disabled={pending}>{budget ? "Deposit" : "Create budget and deposit"}</button>
@@ -278,6 +289,9 @@ export function BudgetManager() {
         const a = accounts.data?.[index];
         const usage = a ? periodUsage(a, now) : undefined;
         const target = a ? a.limits.periodAllowance * BigInt(2) : BigInt(0);
+        // Refill toward two period allowances, but never ask for more than the budget holds unallocated.
+        const shortfall = a && target > a.reserve ? target - a.reserve : BigInt(0);
+        const refill = shortfall < budget.balance ? shortfall : budget.balance;
         return <tr key={device.objectId} className="border-t">
           <td className="p-1">{device.name}{a?.suspended ? " (suspended)" : ""}</td>
           <td className="p-1">{a ? sui(a.reserve) : "not enrolled"}</td>
@@ -285,7 +299,7 @@ export function BudgetManager() {
           <td className="p-1">{a ? `${usage!.draws}/${a.limits.maxDrawsPerPeriod}` : ""}</td>
           <td className="p-1">{a ? sui(a.totalDrawn) : ""}</td>
           <td className="p-1 space-x-2">{a ? <>
-            <button type="button" className="underline" disabled={pending || a.reserve >= target} onClick={() => void submit(() => buildFundReserveTx(budget.id, budget.capId, a.accountId, target - a.reserve))}>Refill reserve</button>
+            <button type="button" className="underline" disabled={pending || refill <= BigInt(0)} title={refill > BigInt(0) && refill < shortfall ? `Adds ${sui(refill)}, all the budget's unallocated funds` : undefined} onClick={() => void submit(() => buildFundReserveTx(budget.id, budget.capId, a.accountId, refill))}>Refill reserve</button>
             <button type="button" className="underline" disabled={pending || a.reserve === BigInt(0)} onClick={() => void submit(() => buildReclaimReserveTx(budget.id, budget.capId, a.accountId, a.reserve))}>Reclaim reserve</button>
             <button type="button" className="underline" disabled={pending} onClick={() => void submit(() => buildFundDeviceTx(budget.id, budget.capId, a.accountId, a.limits.floatCap))}>Send float</button>
             <button type="button" className="underline" disabled={pending} onClick={() => void submit(() => buildSetDeviceSuspendedTx(budget.id, budget.capId, a.accountId, !a.suspended))}>{a.suspended ? "Resume" : "Suspend"}</button>
@@ -329,7 +343,7 @@ const MIB = 1024 * 1024;
  */
 export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint }) {
   const account = useCurrentAccount(), client = useCurrentClient();
-  const { budget, storage, config, reason } = useFleetStorage();
+  const { budget, storage, config, reason, setupRequired } = useFleetStorage();
   const dataConfig = useFleetDataConfig();
   const walrusState = useWalrusState(config);
   const { submit, message, error, pending } = useSubmit();
@@ -361,7 +375,10 @@ export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint
   }
   const alerts = storage ? storageAlerts(storage, walrusState.data?.epoch) : [];
   return <div className="space-y-3 text-xs">
-    {!storage && <div className="space-y-2">
+    {!storage && setupRequired && <div className="space-y-2" role="status">
+      <p>This fleet's storage budget is created when you set up device reporting. Open <a className="underline" href="/settings/">Settings</a> and choose Set up fleet reporting, then fund storage here.</p>
+    </div>}
+    {!storage && !setupRequired && <div className="space-y-2">
       <p>No storage budget yet. Create one to prepay software and device-data uploads. Devices cannot delete paid uploads or shorten their storage period.</p>
       <p>Each device may upload up to {(Number(DEFAULT_QUOTA.encodedBytesPerPeriod) / MIB).toFixed(0)} MiB encoded in {DEFAULT_QUOTA.uploadsPerPeriod.toString()} uploads per day, at most {(Number(DEFAULT_QUOTA.maxBlobSize) / MIB).toFixed(0)} MiB per blob and {wal(DEFAULT_QUOTA.writeFeesPerPeriod)} in write fees.</p>
       <button type="button" className="bg-blue-600 text-white rounded px-2 py-1 disabled:opacity-40" disabled={pending} onClick={() => void submit(() => buildCreateStorageTx(config, budget.id, budget.capId, DEFAULT_QUOTA))}>Create storage budget</button>
@@ -369,7 +386,7 @@ export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint
     {storage && <>
       <RetentionPanel config={config} storage={storage.id} version={storage.version} budget={budget.id} cap={budget.capId} epoch={walrusState.data?.epoch} schedule={walrusState.data} />
       {dataConfig?.storageId === storage.id && dataConfig.budgetId === budget.id && <ArchiveReclaimPanel config={config} capId={budget.capId} epoch={walrusState.data?.epoch} />}
-      <p>Available storage funds: {wal(storage.walBalance)}. These funds pay for uploads and retention.</p><details><summary>Prepaid storage balances and exact storage periods</summary><p>Prepaid storage: {(Number(storage.poolSize) / MIB).toFixed(2)} MiB encoded{storage.endEpoch !== undefined ? `, Walrus epochs ${storage.startEpoch}–${storage.endEpoch}` : ""} (current epoch {walrusState.data?.epoch ?? "…"}). WAL for fees and purchases: {wal(storage.walBalance)}. {storage.blobCount.toString()} fleet blob(s), {(Number(storage.totalEncodedBytes) / MIB).toFixed(2)} MiB encoded, {wal(storage.totalWriteFees)} in upload fees so far (including capacity for per-stream writes).</p></details>
+      <p>Available storage funds: {wal(storage.walBalance)}. These funds pay for uploads and for keeping data stored.</p>
       {alerts.length > 0 && <ul role="alert" className="list-disc ml-5">{alerts.map((alert, index) =>
         <li key={index} className={alert.severity === "critical" ? "text-red-700" : "text-amber-700"}>{alert.text}</li>)}</ul>}
       <fieldset className="border rounded p-2 space-y-2" disabled={pending}>
@@ -398,7 +415,7 @@ export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint
         </div>
         {plan && <p>The pool will hold {(Number(plan.poolSize) / MIB).toFixed(2)} MiB encoded for Walrus epochs {plan.startEpoch}–{plan.endEpoch}, for about {wal(plan.cost)} at the current price, paid from the fleet&apos;s WAL; no WAL leaves the fleet.{plan.droppedBytes > BigInt(0) ? ` The expired pool's unused ${(Number(plan.droppedBytes) / MIB).toFixed(2)} MiB are dropped.` : ""}</p>}
         {planError && <p role="alert">{planError}</p>}
-        <details><summary>How storage top-ups are calculated</summary><p>Walrus joins storage only over the same epochs, so a refill first drops the pool&apos;s elapsed epochs, keeps its unused space and cannot end before the pool does. Walrus encodes a blob to about {(Number(encodedBlobLength(MIB)) / MIB).toFixed(1)}× its size: a 1 MiB artifact needs that many MiB of storage.</p></details>
+        <p>Files take up about {(Number(encodedBlobLength(MIB)) / MIB).toFixed(1)}× their size in storage, so a 1 MiB file needs that many MiB.</p>
         <div className="flex flex-wrap gap-2 items-end">
           <label>Withdraw WAL <input className="border p-1 w-24 block" value={withdrawWal} onChange={(e) => setWithdrawWal(e.target.value)} /></label>
           <button type="button" className="border rounded px-2 py-1" onClick={() => void submit(() => buildWithdrawWalTx(config, storage.id, budget.id, budget.capId, parseToken(withdrawWal), account.address))}>Withdraw unused WAL</button>
@@ -432,9 +449,9 @@ function RetentionPanel({ config, storage, version, budget, cap, epoch, schedule
   if (!origin) return <p>Protected retention is not configured for this build. No renewal or out-of-browser alerts are guaranteed.</p>;
   const policy = view.data?.policy, blobs = view.data?.blobs ?? [];
   return <fieldset disabled={pending} className="border rounded p-2 space-y-2">
-    <legend>Protected retention</legend>
-    <p role="status">{view.isSuccess ? `${blobs.filter((item) => item.policy).length} renewal policies across the fleet.` : "Renewal usage unavailable."} Migrated v3 storage uses keyed records with no fleet-wide slot cap or registration expiry scan. An expired blob needs its own restore/reference review; unrelated registrations continue when coverage and reserves are adequate. Changing the new-archive target does not renew old blobs.</p>
-    <p>Renewal executor rewards and gas use these separate protected reserves. They are additional to device health/archive transaction estimates; match the estimate storage horizon to the finite target.</p>
+    <legend>Automatic storage renewal</legend>
+    <p role="status">{view.isSuccess ? `${blobs.filter((item) => item.policy).length} stored files renew automatically.` : "Renewal status is unavailable right now."} Changing the renewal target applies to new archives; files already stored keep their current period. A file that has already expired cannot be renewed.</p>
+    <p>Renewals are paid from separate reserves, in addition to the device reporting costs estimated above.</p>
     {version < BigInt(3) ? <button type="button" onClick={() => void submit(() => buildMigrateRetentionTx(config, storage, budget, cap))}>Migrate storage to retention v3 (retires old mutation calls)</button> : <>
       {retentionFacts(policy, blobs, epoch).map((fact) => <p key={fact} role="status">{fact}</p>)}
       <p>Run the owner-configured renewal worker separately from this browser. Check its private status file for persistent failures and notifier delivery acknowledgments. No running notifier means no alert guarantee.</p>

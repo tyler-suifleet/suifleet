@@ -10,12 +10,12 @@ const {appRequire}=require("./frontend_test_utils.cjs"),{build}=appRequire("esbu
  const page=await browser.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.route("http://fleet.test/**",r=>r.fulfill({contentType:"text/html",body:"<div id=root></div>"}));
  async function open(admin){await page.goto("http://fleet.test/"+(admin?"?admin":""));await page.addScriptTag({content:result.outputFiles[0].text});}
- await open(false);await page.getByText("Your account can view capacity but cannot change it here. A service administrator must approve changes.",{exact:false}).waitFor();assert.equal(await page.getByRole("button",{name:"Grant device limit"}).count(),0);
- assert.match(await page.textContent("body"),/0 active devices \/ 0 allowed/);
- await open(true);await page.getByRole("button",{name:"Grant device limit"}).waitFor();
+ await open(false);await page.waitForTimeout(500);assert.equal(await page.getByRole("button",{name:"Save limit"}).count(),0,"customers see no operator tool");assert.equal(await page.getByText("Operator:",{exact:false}).count(),0);
+ // Customers see plan capacity on Billing; the operator tool renders nothing for them.
+ await open(true);await page.getByRole("button",{name:"Save limit"}).waitFor();
  await page.getByLabel("Organization ID",{exact:true}).fill(await page.evaluate(()=>window.entitlements.customer));
- await page.getByLabel("Device limit",{exact:true}).fill("-1");await page.getByRole("button",{name:"Grant device limit"}).click();await page.getByRole("status").waitFor();assert.equal(await page.evaluate(()=>window.entitlements.calls.length),0);
- await page.getByLabel("Device limit",{exact:true}).fill("3");await page.getByRole("button",{name:"Grant device limit"}).click();await page.getByText("Device limit saved for Test customer: 3.",{exact:true}).waitFor();
+ await page.getByLabel("Device limit",{exact:true}).fill("-1");await page.getByRole("button",{name:"Save limit"}).click();await page.getByRole("status").waitFor();assert.equal(await page.evaluate(()=>window.entitlements.calls.length),0);
+ await page.getByLabel("Device limit",{exact:true}).fill("3");await page.getByRole("button",{name:"Save limit"}).click();await page.getByText("Device limit saved for Test customer: 3.",{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.entitlements.calls[0].commands[0].MoveCall.function),"set_entitlement");assert.deepEqual(errors,[]);
  console.log("PASS: actual entitlement component in Chromium: zero-limit guidance, unauthorized refusal, invalid grant rejected before signing, registry-admin grant via real SDK builder; fixture transport/wallet");
  }finally{await browser.close();}

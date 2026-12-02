@@ -61,7 +61,14 @@ console.log('PASS data allowance, decimal GB, retention, configured rates, inval
 }
 
 (async () => {
- const { readDataMeter } = load('lib/data-metering.ts');
+ const { readDataMeter, scheduleQueryKey } = load('lib/data-metering.ts');
+ // The Data page crashed: React Query's JSON key hash rejected the schedule's bigint prices.
+ const { hashKey } = appRequire('@tanstack/react-query');
+ const schedule = { epoch: 7, storagePrice: 11000n, writePrice: 20000n, epochDurationMs: 86400000, firstEpochStartMs: 1 };
+ assert.throws(() => hashKey(['data-meter', schedule]), /BigInt/);
+ assert.equal(hashKey(['data-meter', scheduleQueryKey(schedule)]), '["data-meter",[7,"11000","20000",86400000,1]]');
+ assert.notEqual(hashKey([scheduleQueryKey(schedule)]), hashKey([scheduleQueryKey({ ...schedule, writePrice: 20001n })]));
+ assert.equal(scheduleQueryKey(undefined), null);
  const { FleetStorageBcs } = load('lib/fleet-budget.ts');
  const { RecordBcs } = load('lib/retention.ts');
  const origin = id('0x123'), storage = id('0x456'), budget = id('0x789'), device = id('0xabc');

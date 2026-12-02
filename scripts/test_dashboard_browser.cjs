@@ -105,10 +105,11 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     const waitText = (page, value) => page.waitForFunction((v) => document.body.textContent.includes(v), value, { timeout: 30_000 })
       .catch(async (error) => { throw new Error(`${error.message}; waiting for ${value}; page shows: ${await page.textContent("body")}`); });
 
-    // Verified services and the device's alert drill-down.
-    let page = await open(`/services?device=${d1}`);
+    // Verified services and the device's alert drill-down, in the device's details on Devices.
+    let page = await open(`/devices?device=${d1}#services`);
+    await page.getByRole("tab", { name: "Services", selected: true }).waitFor();
     await waitText(page, "Export checkpoint: sequence 37; 4 messages behind");
-    const view = await text(page, "device-services");
+    const view = await text(page, "health-details");
     for (const expected of ["pi-services", "Healthy", "3 shadows", "config", "in the device's encrypted fleet archive", "Open shadow documents",
       "400 of 1000 bytes (40%), 12 messages", "Oldest sequence 30, newest 41.", "3 failures, 3 consecutive", "http-server-error",
       "Pub/sub: 2 subscriptions, 5 queued", "sink: 5 queued (50% full)", "MQTT bridge: connected"]) assert.ok(view.includes(expected), `services view lacks ${expected}: ${view}`);
@@ -116,12 +117,14 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     const alerts = await text(page, "device-alerts");
     assert.ok(alerts.includes("critical") && alerts.includes("events export failed 3 times: http-server-error"), alerts);
     assert.ok(!alerts.includes("pi-forgeable"));
-    await page.getByRole("link", { name: "Logs and diagnostics" }).first().getAttribute("href").then((href) => assert.match(href, new RegExp(`^/data/?\\?device=${d1}$`)));
     await page.getByRole("link", { name: "Open shadow documents" }).getAttribute("href").then((href) => assert.match(href, new RegExp(`^/data/?\\?device=${d1}$`)));
+    await page.getByRole("tab", { name: "Data" }).click();
+    await page.getByRole("link", { name: "Logs and diagnostics" }).first().getAttribute("href").then((href) => assert.match(href, new RegExp(`^/data/?\\?device=${d1}$`)));
     await page.close();
 
     // A forged report for another device: no values, and fleet alerts are unavailable rather than partial.
-    page = await open(`/services?device=${d2}#forged`);
+    page = await open(`/devices?device=${d2}#forged`);
+    await page.getByRole("tab", { name: "Services" }).click();
     await waitText(page, "Service health unavailable.");
     await waitText(page, "Alerts unavailable.");
     const hidden = await text(page, "device-services");
@@ -129,34 +132,33 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     assert.ok(hidden.includes("signature is not the device identity's"), hidden);
     await page.close();
 
-    // Disconnected operators retain read-only rollout controls and cannot write.
+    // Signed out, Updates asks for sign-in and offers no way to send an update.
     const disconnected = await browser.newPage();
-    await disconnected.goto(origin + "/rollouts");
-    await waitText(disconnected, "You can still view available rollout records.");
-    await disconnected.getByText("Create a gradual rollout", { exact: true }).click();
-    assert.equal(await disconnected.getByRole("button", { name: "Review rollout", exact: true }).isDisabled(), true);
-    await disconnected.getByRole("combobox", { name: /^Rollout/ }).waitFor();
+    await disconnected.goto(origin + "/updates");
+    await waitText(disconnected, "Sign in to continue");
+    assert.equal(await disconnected.getByRole("button", { name: /^(New update|Approve)/ }).count(), 0);
     await disconnected.close();
 
-    // Fleet rollout overview and the aborted rollout's stages and audit.
-    page = await open("/rollouts");
-    await page.waitForFunction(() => document.querySelector('[data-testid="rollout-overview"]')?.textContent.includes("Aborted"));
+    // Fleet rollout cards and the aborted rollout's batches and audit.
+    page = await open("/updates");
+    await page.waitForFunction(() => document.querySelector('[data-testid="rollout-overview"]')?.textContent.includes("Stopped"));
     const overview = await text(page, "rollout-overview");
-    for (const expected of ["app 2.0.0", "Aborted", "1 of 2", "2 of 4", "1 / 1", "25% after 2 samples · reached"]) assert.ok(overview.includes(expected), `overview lacks ${expected}: ${overview}`);
-    await page.getByRole("button", { name: "app 2.0.0" }).click();
+    for (const expected of ["app 2.0.0", "Stopped", "Batch 1 of 2", "2 of 4 devices started", "1 succeeded", "1 failed", "Stops automatically when 25% of at least 2 devices fail · limit reached"]) assert.ok(overview.includes(expected), `overview lacks ${expected}: ${overview}`);
+    assert.equal(await page.getByRole("button", { name: "Start next batch" }).isDisabled(), true, "a stopped rollout cannot start a batch");
+    await page.getByRole("button", { name: "app 2.0.0", exact: true }).click();
     await waitText(page, "Aborted permanently: failure threshold reached; permanently aborted");
     const stages = await page.getByTestId("rollout-stages").locator("tbody tr").allTextContents();
     assert.deepEqual(stages, ["1Current2201100", "2Pending2000002"]);
-    await page.getByText("Decision audit").click();
+    await page.getByText("Decision log").click();
     const detail = await text(page, "rollout-detail");
     for (const expected of ["#3", "#2", "#1", "2 devices admitted", "2 settled, 1 failed (50%); failure threshold reached"]) assert.ok(detail.includes(expected), `detail lacks ${expected}: ${detail}`);
     await page.close();
 
     // Active advance reaches the wallet using only chain state: no indexer
     // token, 120-second telemetry snapshot or periodic fleet-data read exists.
-    page = await open("/rollouts#onchain");
-    await page.getByRole("button", { name: "app 2.0.0" }).click();
-    await page.getByRole("group", { name: "Select waiting devices to admit in the current cohort" }).locator("label").filter({ hasText: members[2] }).getByRole("checkbox").check();
+    page = await open("/updates#onchain");
+    await page.getByRole("button", { name: "app 2.0.0", exact: true }).click();
+    await page.getByRole("group", { name: "Select waiting devices to admit in the current cohort" }).locator("label").filter({ hasText: `…${members[2].slice(-4)}` }).getByRole("checkbox").check();
     await page.getByRole("button", { name: "Check device health and continue" }).click();
     await waitText(page, "Fixture wallet stopped before signing");
     const submitted = await page.evaluate(() => window.rolloutTransaction);
@@ -175,8 +177,8 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     await page.close();
 
     // Grant and decision times beyond the Date range render raw instead of crashing the page.
-    page = await open("/rollouts#far-future");
-    await page.getByRole("button", { name: "app 2.0.0" }).click();
+    page = await open("/updates#far-future");
+    await page.getByRole("button", { name: "app 2.0.0", exact: true }).click();
     await waitText(page, "#3 · UTC milliseconds 18446744073709551615 (out of range)");
     await waitText(page, "granted UTC milliseconds 18446744073709551615 (out of range)");
     await page.close();
@@ -204,7 +206,7 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     const archivePersisted = await page.evaluate(() => Object.values(localStorage).join("\n"));
     for (const secret of ["Shadow state snapshot", '"speed":1', '"mode":"eco"']) assert.ok(!archivePersisted.includes(secret), "no decrypted archive persisted; public event history may be cached");
     assert.ok(await page.evaluate(() => Object.keys(localStorage).every(k => k.startsWith("suifleet-history-v1:"))), "only public chain discovery may persist");
-    await page.getByRole("button", { name: "Close and discard" }).click();
+    await page.getByRole("button", { name: "Hide" }).click();
     await waitText(page, "Archive closed.");
     assert.ok(!(await page.textContent("body")).includes("ERROR disk full"));
     await page.close();

@@ -9,9 +9,10 @@ import { fetchCustomerFleets } from '@/lib/customer-fleets';
 import { selectedDataAuthority } from '@/lib/data-authority';
 import { fetchBudgets, fetchManagedBudget } from '@/lib/fleet-budget';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
-import { useFleetStorage } from '@/hooks/useFleetStorage';
 import { useFleetTransaction } from '@/hooks/useFleetTransaction';
-import { ARCHIVE_STREAMS, readStreamPolicies, setStreamRetentionTx, extendStreamArchiveTx } from '@/lib/stream-retention';
+import { readStreamPolicies, setStreamRetentionTx } from '@/lib/stream-retention';
+import { epochDays } from '@/lib/fleet-settings-cost';
+import { NETWORK } from '@/lib/constants';
 
 export function StreamRetentionPanel() {
   const DATA_CONFIG = useFleetDataConfig(), selection = useFleetSelection();
@@ -19,9 +20,7 @@ export function StreamRetentionPanel() {
   const { mutateAsync: execute, isPending } = useFleetTransaction();
   const [values, setValues] = useState<(number | undefined)[]>([]), [kind, setKind] = useState(0), [epochs, setEpochs] = useState(3);
   const [cap, setCap] = useState<string>(), [message, setMessage] = useState(''), [loaded, setLoaded] = useState(false);
-  const [blob, setBlob] = useState(''), [extension, setExtension] = useState(1);
-  const fleetStorage = useFleetStorage();
-  const storage = fleetStorage.storage?.id === DATA_CONFIG?.storageId ? fleetStorage.config : undefined;
+  const [editing, setEditing] = useState(false);
   const generation = useRef(0);
   useEffect(() => {
     const current = ++generation.current; setCap(undefined); setValues([]); setLoaded(false); setMessage('');
@@ -43,31 +42,35 @@ export function StreamRetentionPanel() {
     try {
       await execute({ transaction: setStreamRetentionTx(DATA_CONFIG, cap, kind, epochs) });
       const policies = await readStreamPolicies(client, DATA_CONFIG);
-      if (current === generation.current) { setValues(policies); setMessage('Retention confirmed for new writes. Existing expiries are unchanged.'); }
-    } catch { if (current === generation.current) setMessage('Retention change refused or unavailable. Reload the settings before retrying.'); }
+      if (current === generation.current) { setValues(policies); setMessage('Saved. New uploads use this; existing ones keep their current end date.'); }
+    } catch { if (current === generation.current) setMessage('Not saved: the approval was declined or the change could not be made. Try again.'); }
   }
-  async function extend() {
-    if (!DATA_CONFIG || !cap || !storage) return;
-    const current = generation.current;
-    try {
-      await execute({transaction:extendStreamArchiveTx(DATA_CONFIG,storage,cap,blob,extension)});
-      if (current === generation.current) setMessage('Archive extension confirmed. The storage network determines the updated expiry.');
-    } catch { if (current === generation.current) setMessage('Archive extension refused or unavailable. Expired data and archives awaiting renewal cannot be extended here.'); }
-  }
-  return <section className="border rounded p-4 space-y-3"><h2 className="font-semibold">Per-stream retention</h2>
-    {!DATA_CONFIG?.streamRetentionOrigin ? !DATA_CONFIG ? <ReportingReadiness /> : <p>This fleet’s reporting version does not support custom retention settings.</p> : <>
-      <ul>{ARCHIVE_STREAMS.map((name, i) => <li key={name}>{name}: {loaded ? values[i] === undefined ? 'using the shared storage setting' : 'custom storage period configured (see technical settings)' : 'unavailable'}</li>)}</ul>
-      <p>Choose how long to keep each stream’s new data. Changing a setting does not extend existing archives. Exact durations depend on the storage network’s schedule; calendar expiry dates are unavailable here.</p>
-      <details><summary>Technical storage settings</summary>
-        <p>Storage periods use Walrus epochs, the storage network’s time units. Choose 1–53 epochs. Current settings: {ARCHIVE_STREAMS.map((name, i) => `${name}: ${loaded ? values[i] === undefined ? 'shared setting' : `${values[i]} epochs` : 'unavailable'}`).join('; ')}.</p>
-        <label>Stream <select value={kind} onChange={e => { const next = Number(e.target.value); setKind(next); setEpochs(values[next] ?? 3); }}>{ARCHIVE_STREAMS.map((name, i) => <option key={name} value={i}>{name}</option>)}</select></label>
-        <label> Storage period (Walrus epochs) <input type="number" min={1} max={53} step={1} value={epochs} onChange={e => setEpochs(Number(e.target.value))} /></label>
-        <button className="border rounded p-2" disabled={!loaded || !cap || isPending} onClick={() => void save()}>Save stream retention</button>
-        <div><label>Archive storage object ID <input value={blob} onChange={e => setBlob(e.target.value)} /></label>
-          <label> Additional storage (Walrus epochs) <input type="number" min={1} max={53} step={1} value={extension} onChange={e => setExtension(Number(e.target.value))} /></label>
-          <button className="border rounded p-2" disabled={!cap || !storage || isPending} onClick={() => void extend()}>Extend archive before expiry</button></div>
-      </details>
-      <p>Your wallet, the app that approves account actions, must approve changes and extensions. New device writes pay for the full storage period using WAL, the asset used to buy storage, within the device’s spending and upload limits. The cost estimate uses the shared storage setting; custom periods also require enough WAL in the device’s existing allowance. Extensions must be approved before expiry and stay within the storage network’s maximum future period. Expired data cannot be restored by extending an archive. Recover eligible expired storage deposits in Device and storage budgets after reviewing the reclaim preview.</p>
-    </>}{message && <p role="status">{message}</p>}
+  const day = epochDays(NETWORK);
+  /** Choices in plain durations, as whole storage periods of at most 53. */
+  const choices = [7, 14, 30, 90, 180, 365, 730].map(days => ({ days, epochs: Math.ceil(days / day) }))
+    .filter((c, i, all) => c.epochs <= 53 && all.findIndex(o => o.epochs === c.epochs) === i);
+  const label = (epochs: number) => { const days = epochs * day; return days % 365 === 0 ? `${days / 365} year${days === 365 ? '' : 's'}` : days % 30 === 0 && days >= 30 ? `${days / 30} month${days === 30 ? '' : 's'}` : days % 7 === 0 ? `${days / 7} week${days === 7 ? '' : 's'}` : `${days} day${days === 1 ? '' : 's'}`; };
+  const names = ['Logs', 'Diagnostics', 'Crash reports'];
+  return <section aria-label="How long uploads are kept" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 className="text-sm font-semibold text-slate-900">How long uploads are kept</h2>
+    {!DATA_CONFIG?.streamRetentionOrigin ? !DATA_CONFIG ? <ReportingReadiness /> : <p className="mt-1 text-sm text-slate-600">This fleet uses one storage period for all uploads, set under Device reporting.</p> : <>
+      <p className="mt-1 text-sm text-slate-600">Applies to new uploads. Keeping data longer costs more storage. Uploads are deleted automatically when their time is up.</p>
+      <div className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        {names.map((name, i) => <div key={name} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span className="font-medium text-slate-800">{name}</span>
+          <span className="flex items-center gap-2">
+            <span className="text-slate-500">{loaded ? values[i] === undefined ? 'Fleet default' : label(values[i]!) : '…'}</span>
+            {kind === i && editing
+              ? <><select aria-label={`Keep ${name.toLowerCase()} for`} className="rounded border border-slate-300 px-2 py-1" value={epochs} onChange={e => setEpochs(Number(e.target.value))}>
+                  {(choices.some(c => c.epochs === epochs) ? choices : [...choices, { days: epochs * day, epochs }].sort((a, b) => a.epochs - b.epochs)).map(c => <option key={c.epochs} value={c.epochs}>{label(c.epochs)}</option>)}
+                </select>
+                <button className="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50" disabled={!loaded || !cap || isPending} onClick={() => void save().then(() => setEditing(false))}>Save</button>
+                <button className="px-2 py-1 text-slate-500" onClick={() => setEditing(false)}>Cancel</button></>
+              : <button className="rounded border border-slate-300 px-3 py-1 text-slate-700 disabled:opacity-50" disabled={!loaded || !cap || isPending} onClick={() => { setKind(i); setEpochs(values[i] ?? choices[0].epochs); setEditing(true); }}>Change</button>}
+          </span>
+        </div>)}
+      </div>
+      {loaded && !cap && <p className="mt-2 text-xs text-slate-500">Only the fleet owner can change these.</p>}
+    </>}{message && <p role="status" className="mt-2 text-sm">{message}</p>}
   </section>;
 }

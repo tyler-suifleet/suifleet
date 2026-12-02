@@ -10,9 +10,8 @@ export function TransactionFeedback({ feedback, onDismiss }: { feedback: Feedbac
   return <div role="alert" data-stage={feedback.stage} data-kind={feedback.kind} className={`rounded border px-3 py-2 text-sm ${tone}`}>
     <p className="font-medium">{feedback.title}</p>
     <p className="mt-1">{feedback.next}</p>
-    {feedback.digest && <p className="mt-1 break-all text-xs">Transaction: <span className="font-mono">{feedback.digest}</span></p>}
     <div className="mt-1 flex flex-wrap items-center gap-3">
-      <details className="text-xs"><summary className="cursor-pointer">Technical details</summary><pre className="mt-1 whitespace-pre-wrap break-all">{feedback.details}</pre></details>
+      <details className="text-xs"><summary className="cursor-pointer">Details for support</summary>{feedback.digest && <p className="mt-1 break-all">Transaction: <span className="font-mono">{feedback.digest}</span></p>}<pre className="mt-1 whitespace-pre-wrap break-all">{feedback.details}</pre></details>
       {onDismiss && <button type="button" className="text-xs underline" onClick={onDismiss}>Dismiss</button>}
     </div>
   </div>;

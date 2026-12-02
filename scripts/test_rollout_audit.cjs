@@ -46,7 +46,8 @@ const field = revision => ({ $kind: 'DynamicField', name: { type: type('Decision
   const { renderToStaticMarkup } = appRequire('react-dom/server'), React = appRequire('react');
   const View = load('components/HistoryStatus.tsx').HistoryStatusView;
   const html = renderToStaticMarkup(React.createElement(View, { message: 'Decision history pruned by this connection.' }));
-  assert.match(html, /history pruned by this connection/); assert.match(html, /settings\/#connection-history/);
+  assert.match(html, /Older activity may not be shown/); assert.doesNotMatch(html.replace(/data-history="[^"]*"/, ""), /<details|connection|checkpoint/);
+  assert.equal(renderToStaticMarkup(React.createElement(View, { message: 'History unavailable on reload: browser storage is full or inaccessible.' })), '', 'internal cache notes stay hidden');
   const cleanup = load('lib/decision-cleanup.ts').decisionCleanupStep;
   const cursorClient = n => ({ async getDynamicField() { return { dynamicField: { value: { type: 'u64', bcs: bcs.u64().serialize(n).toBytes() } } }; } });
   assert.equal(await cleanup(cursorClient(64), deployment), undefined);
@@ -85,10 +86,10 @@ const field = revision => ({ $kind: 'DynamicField', name: { type: type('Decision
   await assert.rejects(afterPruning({ ledgerService: { async getServiceInfo() { return { response: { lowestAvailableCheckpoint: 10n } }; } } }, 10n, () => { throw Error('must not read before floor'); }, { timeoutMs: 0 }), /Acceptance remains unproven/);
   const Audit = load('components/DecisionAudit.tsx').DecisionAudit;
   const auditHtml = renderToStaticMarkup(React.createElement(Audit, { history: { ...result, complete: false, missing: ['2–4'], pruned: true }, revision: 4n }));
-  for (const expected of ['#3', '1970-01-01T00:00:01.234Z', 'Active', 'cohort 1', 'operator approved', id('0x1'), '2–4', 'pruned legacy events']) assert.ok(auditHtml.includes(expected), expected);
+  for (const expected of ['#3', '1970-01-01T00:00:01.234Z', 'Active', 'cohort 1', 'operator approved', `Unnamed device ${id('0x1').slice(0, 8)}…`, '2–4', 'no longer keeps older history']) assert.ok(auditHtml.includes(expected), expected);
   const completeHtml = renderToStaticMarkup(React.createElement(Audit, { history: result, revision: 3n, names: new Map([[id('0x1'), 'Pilot device']]) }));
   assert.match(completeHtml, /Pilot device/);
-  assert.match(completeHtml, /Object ID/);
+  assert.doesNotMatch(completeHtml, /Object ID/);
   assert.match(completeHtml, /Decision history complete: revisions 1–3/);
   console.log('PASS: stored audit pagination without event reads, precise legacy gaps, pruning recovery, binding/failure checks and deduplicated status rendering');
 })().catch(e => { console.error(e); process.exitCode = 1; });

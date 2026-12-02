@@ -193,6 +193,13 @@ module fleet_storage::fleet_storage {
     }
 
     public struct BlobReleased has copy, drop { storage_id: ID, blob_object_id: ID }
+    /// Uploads a device registered since cleanup-on-register, oldest first.
+    /// Entries live at [head, tail); removed blobs leave no holes behind head.
+    public struct SweepQueueKey has copy, drop, store { device_id: ID }
+    public struct SweepQueue has copy, drop, store { head: u64, tail: u64 }
+    public struct SweepEntryKey has copy, drop, store { device_id: ID, index: u64 }
+    /// An expired device upload burned while the same device registered a new one.
+    public struct ExpiredUploadSwept has copy, drop { storage_id: ID, device_id: ID, blob_object_id: ID, end_epoch: u32, epoch: u32 }
 
     public struct BlobExtended has copy, drop { storage_id: ID, blob_object_id: ID, end_epoch: u32, fee: u64 }
 
@@ -709,6 +716,11 @@ module fleet_storage::fleet_storage {
     /// and receive its Sui storage rebate.
     public fun release_blob(fs: &mut FleetStorage, budget: &FleetBudget, cap: &BudgetOwnerCap, blob_object_id: ID): Blob {
         assert_owner(fs, budget, cap);
+        release_impl(fs, blob_object_id)
+    }
+
+    /// Remove a held blob with its record and retention bookkeeping.
+    fun release_impl(fs: &mut FleetStorage, blob_object_id: ID): Blob {
         assert!(dof::exists(&fs.id, BlobKey { blob_object_id }), EUnknownBlob);
         discard_prepaid(fs, blob_object_id);
         if (df::exists(&fs.id, RenewalKey { blob_object_id })) {
@@ -903,7 +915,59 @@ module fleet_storage::fleet_storage {
             };
             assert_retention_funded(fs);
         };
+        sweep_expired(fs, device_id, system.epoch());
+        enqueue(fs, device_id, blob_object_id);
         blob_object_id
+    }
+
+    /// At most this many queue entries are examined per registration, so the
+    /// extra cost of a write stays small and bounded.
+    const SWEEP_SCAN: u64 = 3;
+
+    /// Cleanup on register: burn up to SWEEP_SCAN of this device's oldest
+    /// uploads whose storage has already ended, returning their Sui storage
+    /// deposits to this transaction's gas payer. Stops at the first upload
+    /// that is still stored, so nothing live is ever removed. Walrus storage
+    /// covers epochs before `end_epoch`; `blob::burn` does not check expiry.
+    fun sweep_expired(fs: &mut FleetStorage, device_id: ID, epoch: u32) {
+        let qkey = SweepQueueKey { device_id };
+        if (!df::exists(&fs.id, qkey)) return;
+        let mut q: SweepQueue = *df::borrow(&fs.id, qkey);
+        let mut scanned = 0;
+        while (scanned < SWEEP_SCAN && q.head < q.tail) {
+            let ekey = SweepEntryKey { device_id, index: q.head };
+            let blob_object_id: ID = *df::borrow(&fs.id, ekey);
+            if (dof::exists(&fs.id, BlobKey { blob_object_id })) {
+                let end_epoch = dof::borrow<BlobKey, Blob>(&fs.id, BlobKey { blob_object_id }).end_epoch();
+                if (end_epoch > epoch) break;
+                release_impl(fs, blob_object_id).burn();
+                event::emit(ExpiredUploadSwept { storage_id: object::id(fs), device_id, blob_object_id, end_epoch, epoch });
+            };
+            // Already released by the owner, or burned just now.
+            let _: ID = df::remove(&mut fs.id, ekey);
+            q.head = q.head + 1;
+            scanned = scanned + 1;
+        };
+        *df::borrow_mut(&mut fs.id, qkey) = q;
+    }
+
+    fun enqueue(fs: &mut FleetStorage, device_id: ID, blob_object_id: ID) {
+        let qkey = SweepQueueKey { device_id };
+        if (!df::exists(&fs.id, qkey)) df::add(&mut fs.id, qkey, SweepQueue { head: 0, tail: 0 });
+        let q: &mut SweepQueue = df::borrow_mut(&mut fs.id, qkey);
+        let index = q.tail;
+        q.tail = index + 1;
+        df::add(&mut fs.id, SweepEntryKey { device_id, index }, blob_object_id);
+    }
+
+    #[test_only]
+    public fun sweep_at_epoch_for_testing(fs: &mut FleetStorage, device_id: ID, epoch: u32) { sweep_expired(fs, device_id, epoch) }
+
+    public fun sweep_queue(fs: &FleetStorage, device_id: ID): (u64, u64) {
+        let qkey = SweepQueueKey { device_id };
+        if (!df::exists(&fs.id, qkey)) return (0, 0);
+        let q: &SweepQueue = df::borrow(&fs.id, qkey);
+        (q.head, q.tail)
     }
 
     /// Register a blob the owner uploads (for example a release artifact),

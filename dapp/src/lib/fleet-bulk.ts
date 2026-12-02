@@ -212,6 +212,34 @@ export async function verifyArchive(plaintext: Uint8Array, config: FleetDataConf
   return a;
 }
 
+/** Logs, diagnostics and crash reports uploaded as ordinary device files
+ * (reserved streams, application/vnd.suifleet.<stream>+json). The opaque
+ * reader already verified each chunk's device signature and digest; this also
+ * checks the bundle's own signature and its fleet/device/stream bindings. */
+export const LOG_STREAMS = ['logs', 'diagnostics', 'crash'] as const;
+export const logFileStream = (stream: string, contentType: string) =>
+  (LOG_STREAMS as readonly string[]).includes(stream) && contentType === `application/vnd.suifleet.${stream}+json` ? stream as typeof LOG_STREAMS[number] : undefined;
+export async function verifyLogFile(plaintext: Uint8Array, config: FleetDataConfig, deviceId: string, stream: string): Promise<Archive> {
+  if (plaintext.length > MAX_ARCHIVE_BYTES) throw Error('Log file exceeds size limit');
+  const envelope = parsePrivateJson(plaintext);
+  if (!envelope || !exact(envelope, ['message', 'signature']) || typeof envelope.message !== 'string' || typeof envelope.signature !== 'string') throw Error('Invalid signed log file');
+  const message = fromBase64(envelope.message);
+  const a: Archive = parsePrivateJson(message);
+  if (!a || typeof a !== 'object' || !(a.schema === 1 ? exact(a, ARCHIVE_FIELDS) : a.schema === 2 ? exact(a, [...ARCHIVE_FIELDS, 'shadows']) : false)
+    || typeof a.signer !== 'string' || !await isValidPersonalMessageSignature(message, envelope.signature, { address: a.signer })
+    || a.kind !== 'fleet-data' || a.chain_identifier !== config.chainIdentifier || id(a.registry) !== config.registryId
+    || id(a.fleet_id) !== config.fleetId || id(a.device_id) !== id(deviceId) || a.reason !== stream
+    || !integer(a.seq) || !integer(a.observed_ms) || !integer(a.dropped_lines)
+    || !Array.isArray(a.records) || a.records.length > MAX_ARCHIVE_RECORDS) throw Error('Log file signature or binding mismatch');
+  for (const r of a.records) {
+    if (!r || !exact(r, ['source', 'line']) || typeof r.source !== 'string' || bytes(r.source) > 160
+      || !(r.source === 'daemon' || (r.source.startsWith('component:') && r.source.length > 10))
+      || typeof r.line !== 'string' || bytes(r.line) > 1024 || /[\r\n]/.test(r.line)) throw Error('Invalid log record');
+  }
+  if (a.shadows !== undefined) parseShadowSnapshot(a.shadows);
+  return a;
+}
+
 /** Bound streaming reads even when Content-Length is missing or dishonest. */
 export async function fetchArchiveBytes(url: string, fetcher: typeof fetch = aggregatorFetch): Promise<Uint8Array> {
   const response = await fetcher(url, { signal: AbortSignal.timeout(60_000), credentials: 'omit', referrerPolicy: 'no-referrer' });

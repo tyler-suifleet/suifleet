@@ -51,10 +51,10 @@ const open = { not_before_ms: "0", expires_ms: "0", window_start_ms: "0", window
 
   // Status labels.
   const control = { ...c.immediateControl, revision: "2" };
-  assert.match(c.controlReason(control, saturdayNoon, berlin), /Outside recurring/);
-  assert.match(c.controlReason(control, sunday, berlin), /eligible/);
+  assert.match(c.controlReason(control, saturdayNoon, berlin), /Waiting for the next maintenance window/);
+  assert.match(c.controlReason(control, sunday, berlin), /Active\. Devices update at their next check/);
   assert.match(c.controlReason({ ...control, state: 1 }, sunday, berlin), /Paused/);
-  assert.match(c.controlReason(control, sunday, weekly("Mars/Olympus_Mons", [[64, 120, 120]])), /unsupported timezone/);
+  assert.match(c.controlReason(control, sunday, weekly("Mars/Olympus_Mons", [[64, 120, 120]])), /unsupported time zone/);
 
   // Transactions: direct creator and customer fleet, plus clear.
   const set = c.buildRecurringWindowTx("0x42", berlin).getData().commands;
@@ -86,7 +86,7 @@ const open = { not_before_ms: "0", expires_ms: "0", window_start_ms: "0", window
   assert.throws(() => c.buildRecurringWindowTx("0x42", weekly("europe/berlin", [[64, 120, 120]])), /spelled exactly/);
   assert.match(storedZone(c.buildRecurringWindowTx("0x42", berlin)), /^\x0dEurope\/Berlin$/);
   assert.match(storedZone(c.buildRecurringWindowTx("0x42", weekly("Asia/Calcutta", [[64, 120, 120]]))), /^\x0dAsia\/Calcutta$/);
-  assert.match(c.controlReason(control, sunday, weekly("europe/berlin", [[64, 120, 120]])), /unsupported timezone \(europe\/berlin\); devices defer/);
+  assert.match(c.controlReason(control, sunday, weekly("europe/berlin", [[64, 120, 120]])), /unsupported time zone \(europe\/berlin\), so devices are waiting/);
   const tzdb = load("lib/tzdb-names.ts");
   assert.ok(tzdb.TZDB_NAMES.includes("Europe/Berlin") && !tzdb.TZDB_NAMES.includes("europe/berlin") && /^20\d\d[a-z]$/.test(tzdb.TZDB_VERSION));
   assert.ok(r.knownZones().every(z => tzdb.TZDB_NAMES.includes(z)) && r.knownZones().includes("Europe/Berlin"));
@@ -115,6 +115,6 @@ const open = { not_before_ms: "0", expires_ms: "0", window_start_ms: "0", window
   assert.equal((miscased.match(/<li>/g) || []).length, 0);
   assert.match(miscased, /None: devices defer \(Timezone must be spelled exactly Europe\/Berlin\)/);
   const legacy = renderToStaticMarkup(React.createElement(ControlEditor, { control, recurringSupported: false, canEdit: true, pending: false, onSave() {} }));
-  assert.match(legacy, /need the upgraded package/);
+  assert.doesNotMatch(legacy, /Recurring|upgraded package|manifest/, 'unsupported recurring windows are simply not offered');
   console.log("PASS: recurring windows match daemon DST/midnight vectors, combine with controls, build/read origin-bound calls and preview three admissions");
 })().catch(e => { console.error(e); process.exitCode = 1; });

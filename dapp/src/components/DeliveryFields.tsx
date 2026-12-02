@@ -32,7 +32,7 @@ export function DeliveryFields({ value, onChange, policies, disabled }: {
               {policies.map(p => <option key={p.objectId} value={p.objectId}>{p.name}</option>)}
             </select>
           </label>
-          {policies.length === 0 && <p className="text-xs text-gray-500">You administer no access policies yet. <Link href="/access" className="text-[#4DA2FF]">Create one</Link>.</p>}
+          {policies.length === 0 && <p className="text-xs text-gray-500">You administer no access policies yet. <Link href="/components#access" className="text-[#4DA2FF]">Create one</Link>.</p>}
         </div>
       )}
       <label className="flex items-start gap-2 text-sm">

@@ -1,7 +1,9 @@
 # Access policies
 
 Access policies control **decryption of confidential releases**, separately from
-publish, deploy, device ownership and administrator permissions. `/access` always
+publish, deploy, device ownership and administrator permissions. The **Who can
+open private releases** section of Software (`/components/#access`; the old
+`/access` address redirects there) always
 explains this purpose and the creation → recipient grants → confidential upload
 workflow, including when disconnected or using a deployment without Seal.
 
@@ -12,8 +14,8 @@ an owner capability; the contract remains authoritative for current key status.
 Group grants delegate recipient selection to the group administrator through
 current membership. Account grants let the address request keys directly. IDs
 are secondary in choices and policy technical details. Granting a policy does not
-apply it to existing releases: select it in **Deploy component** (`/firmware`)
-when uploading a new confidential artifact and recipe.
+apply it to existing releases: select it under **Delivery** when publishing a new
+confidential version in Software (`/components/`).
 
 Loading, read failures (with retry), missing encryption key servers, no owned
 policies and empty device/group choices have explicit states and next actions.

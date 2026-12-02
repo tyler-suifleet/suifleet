@@ -11,7 +11,7 @@ Plan your migration by capability and application behavior. SuiFleet provides na
 ## Steps
 
 1. Separate native capabilities from AWS protocol dependencies. SuiFleet natively supports component supervision, configuration, messaging, shadows, streams and LAN client-device services. AWS cloud adapters need explicit configuration and their own AWS credentials.
-2. On **Components**, open **Import AWS Greengrass recipe**. Supply a JSON or YAML recipe and bind every required artifact. The importer does not fetch S3 URIs for you.
+2. On **Software**, open **Advanced publishing tools** → **Import Greengrass recipe**. Supply a JSON or YAML recipe and bind every required artifact. The importer does not fetch S3 URIs for you.
 3. Review every rejection and reported difference. The importer translates install, run and shutdown, plus selected configuration and dependencies. Bootstrap, startup, recover and uninstall steps, and unsupported privilege or environment features, need manual porting.
 4. Port AWS IPC clients to the [native IPC interface](CUSTOMER_COMPONENT_IPC.md). Give each component its own Unix identity and explicit ACLs. Unmodified AWS component SDKs do not work with it.
 5. Test installation, readiness, configuration changes, restart and failure handling with harmless content before you move a group. Keep your platform's recovery procedure in place.

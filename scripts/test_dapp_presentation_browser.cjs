@@ -17,6 +17,8 @@ const renderedAttributes = page => page.evaluate(() => [...document.body.querySe
 const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {recursive:true})
   .filter(name => /(^|\/)page\.tsx$/.test(name))
   .map(name => '/' + name.replace(/page\.tsx$/, ''));
+// Old addresses kept only as client redirects into their new pages.
+const moved = new Set(routes.filter(route => require('node:fs').readFileSync(path.join(root, 'dapp/src/app', route, 'page.tsx'), 'utf8').includes('MovedPage')));
 (async () => {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'suifleet-console-'));
   let server, browser;
@@ -75,6 +77,11 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
     for (const width of [1440,390,320]) {
       await page.setViewportSize({width,height:1000});
       for (const route of routes) {
+        if (moved.has(route)) {
+          await page.goto(base+route,{waitUntil:'load'});
+          await page.waitForURL(url => !url.pathname.startsWith(route), {timeout: 15000});
+          continue;
+        }
         await page.goto(base+route,{waitUntil:'networkidle'});
         await page.locator('h1').waitFor().catch(error => {
           throw new Error(`${route} at ${width}px: page title unavailable; console/page errors: ${JSON.stringify(errors)}; external requests: ${JSON.stringify(externalRequests)}`, {cause:error});
@@ -114,7 +121,7 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
           await page.keyboard.press('Enter');
           assert.notEqual(await menu.getAttribute('open'), null, 'keyboard opens all sections');
           const links = menu.locator('nav a');
-          assert.equal(await links.count(), 16, 'all console sections discoverable');
+          assert.equal(await links.count(), 8, 'all console sections discoverable');
           for (const link of await links.all()) {
             assert.equal(await link.isVisible(), true);
             assert.ok((await link.locator('span').last().textContent()).length > 20, 'each task explains its purpose');
@@ -163,7 +170,7 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
       assert.doesNotMatch(await renderedText(page), INTERNAL, 'fixture: no internal references');
       assert.doesNotMatch(await renderedAttributes(page), INTERNAL, 'fixture: no internal references in attributes');
       // Schedule fields are named in words with their timezone; no units beside date pickers.
-      await page.getByRole('button',{name:'Edit schedule / notice'}).click();
+      await page.getByRole('button',{name:'Edit schedule'}).click();
       for (const name of ['Not before (UTC)', 'Expires (UTC)', 'Window start (UTC)', 'Window end (UTC)']) {
         const field = page.getByLabel(name, {exact:true});
         assert.equal(await field.getAttribute('type'), 'datetime-local', `${name}: date picker`);
@@ -173,15 +180,10 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
       const dateLabels = await page.locator('label:has(input[type="datetime-local"])').allTextContents();
       assert.equal(dateLabels.length, 4);
       for (const text of dateLabels) assert.doesNotMatch(text, /\bms\b|_|millisecond/i, `date label ${text}`);
-      await page.getByRole('button',{name:'Edit schedule / notice'}).click();
-      const disclosure=page.locator('footer > details');
-      assert.equal(await disclosure.getAttribute('open'),null);
-      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),false);
-      const summary=disclosure.locator('summary').first(); await summary.focus(); await page.keyboard.press('Enter');
-      assert.equal(await page.getByText('An empty list does not confirm', {exact:false}).isVisible(),true);
-      const technical=page.getByText('Technical details for your administrator',{exact:true});
-      await technical.focus(); await page.keyboard.press('Enter');
-      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),true);
+      await page.getByRole('button',{name:'Edit schedule'}).click();
+      assert.equal(await page.getByText('Older activity may not be shown.', {exact:false}).isVisible(),true);
+      assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).count(),0,'no technical history text');
+      assert.equal(await page.locator('footer details').count(),0,'no dropdown');
       assert.equal(await page.locator('footer [role="alert"]').count(),0);
       assert.equal(await page.getByRole('button',{name:'Unavailable action'}).isDisabled(),true);
       assert.equal(await page.getByText('Healthy',{exact:true}).isVisible(),true);

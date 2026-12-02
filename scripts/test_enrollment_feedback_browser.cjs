@@ -11,7 +11,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), "suifleet-enrollment-feedback-")); let server, browser;
   try {
     const root = path.resolve(__dirname, ".."), src = path.join(root, "dapp/src"), entry = path.join(__dirname, "browser/enrollment-feedback-fixture.jsx");
-    const page = path.join(src, "app/enrollment/page.tsx");
+    const page = path.join(src, "components/AddDevices.tsx");
     const manifest = await fs.readFile(path.join(root, "manifests/fixture.localnet.json"), "utf8");
     const postcss = appRequire("postcss"), tailwind = appRequire("@tailwindcss/postcss"), globals = path.join(src, "app/globals.css");
     await fs.writeFile(path.join(temp, "app.css"), (await postcss([tailwind({ base: path.join(root, "dapp") })]).process(await fs.readFile(globals, "utf8"), { from: globals })).css);

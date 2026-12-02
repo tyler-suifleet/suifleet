@@ -1,8 +1,16 @@
-<div class="home">
+<div class="home screen">
 
-<section class="section hero">
-<div class="wrap row">
-<div class="tile blue" role="img" aria-label="Example: a release rolling out to a pilot group, with each device's result">
+<section class="hero">
+<div class="copy">
+<h1>Update every device you ship.</h1>
+<p class="lead">Send software updates to your Linux devices a few at a time, and get a trustworthy result back from each one. No server for you to run.</p>
+<div class="cta-row">
+<a class="button primary" href="{{app_url}}">Open console</a>
+<a class="button" href="/pricing/">See pricing</a>
+</div>
+<p class="hero-note">From {{platform_rate}} per device a month, network fees included. New here? <a href="/guide/">Follow the guide</a> or <a href="/product/">explore the product</a>.</p>
+</div>
+<div class="tile blue" role="img" aria-label="Example: an update rolling out to a pilot group, with each device's result">
 <div class="ui-card" aria-hidden="true">
 <div class="ui-head">
 <div><div class="ui-title">Gateway app 2.4.0</div><div class="ui-sub">Rolling out to Pilot group</div></div>
@@ -11,27 +19,20 @@
 <div class="ui-bar"><i></i></div>
 <div class="ui-sub">8 of 24 devices updated</div>
 <div class="ui-rows">
-<div><b>gateway-north-01</b><span class="pill ok">Applied</span></div>
-<div><b>gateway-north-02</b><span class="pill ok">Applied</span></div>
+<div><b>gateway-north-01</b><span class="pill ok">Updated</span></div>
+<div><b>gateway-north-02</b><span class="pill ok">Updated</span></div>
 <div><b>gateway-west-07</b><span class="pill warn">Updating</span></div>
-<div><b>gateway-south-03</b><span class="pill idle">Queued</span></div>
-</div>
-</div>
-</div>
-<div class="copy">
-<h1>Update every device you ship.</h1>
-<p class="lead">Roll out software to your Linux fleet in stages and get a signed result back from each device. No fleet server to run.</p>
-<div class="cta-row">
-<a class="button primary" href="/guide/">Start with one device</a>
-<a class="arrow-link" href="/how-it-works/">Watch how it works →</a>
+<div><b>gateway-south-03</b><span class="pill idle">Waiting</span></div>
 </div>
 </div>
 </div>
 </section>
 
-<nav class="wrap mobile-landing-links" aria-label="Explore SuiFleet"><a href="/product/">Explore product</a><a href="/pricing/">Pricing</a></nav>
+<ul class="benefits" aria-label="Why SuiFleet">
+<li><b>Roll out in stages</b><span>Try one device, then a small group, then everyone. You approve each step.</span></li>
+<li><b>Proof from every device</b><span>Each device signs its own report, so you know what really happened.</span></li>
+<li><b>Private files stay private</b><span>Your software is encrypted before it leaves your computer.</span></li>
+<li><b>Works with your installer</b><span>Yocto, Debian, SWUpdate, RAUC or your own scripts.</span></li>
+</ul>
 
-<div class="home-details">
-{{product_details}}
-</div>
 </div>

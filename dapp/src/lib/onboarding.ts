@@ -5,7 +5,7 @@ export function onboardingConfig(network: string, apiKey?: string, googleClientI
   const supported = network === "testnet" || network === "mainnet";
   const enabled = supported && !!apiKey?.startsWith("enoki_public_") && !!googleClientId?.endsWith(".apps.googleusercontent.com");
   return { enabled, reason: !supported
-    ? "Google sign-in is available on testnet and mainnet. For localnet, connect a localnet wallet."
+    ? "Google sign-in isn't available here. Connect a wallet instead."
     : "Google sign-in is not configured for this build. Use Slush web or an extension wallet." };
 }
 

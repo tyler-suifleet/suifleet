@@ -35,8 +35,8 @@ function ManifestDownload() {
 export function DeviceClientHelp({ variant }: { variant: "address" | "enroll" }) {
   return <div data-testid="device-client-help" className="space-y-2 rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800">
     <p>
-      The device runs the SuiFleet client, <code>suifleet</code>. See <GuideLink>Install the device client</GuideLink> for
-      the supported installation options. Your device installer or integrator uses the <GuideLink section="manifest">connection settings</GuideLink> to connect it to this workspace.
+      Each device runs the SuiFleet client app. See <GuideLink>Install the device client</GuideLink>. Whoever sets up the device uses
+      the <GuideLink section="manifest">connection settings</GuideLink> to link it to this workspace.
     </p>
     <details><summary className="cursor-pointer font-medium">Installation options</summary>
     <ul className="mt-2 list-disc space-y-0.5 pl-5">
@@ -45,7 +45,7 @@ export function DeviceClientHelp({ variant }: { variant: "address" | "enroll" })
         {platform.section === "yocto" && <>{" · "}<a className={LINK} href={YOCTO_LAYER_URL} target="_blank" rel="noopener noreferrer">meta-suifleet repository</a></>}
       </li>)}
     </ul></details>
-    <details><summary className="cursor-pointer font-medium">Manual setup for device integrators</summary>
+    <details><summary className="cursor-pointer font-medium">Advanced: manual setup for device installers</summary>
     <div className="mt-2 space-y-2">
     <p>These commands run on the device, not in your browser. They configure its identity and connection; they do not install an application update.</p>
     {variant === "address" ? <>
@@ -68,7 +68,7 @@ export function DeviceClientHelp({ variant }: { variant: "address" | "enroll" })
       </p>
     </>}
     </div></details>
-    <p>For a single-device pilot, copy the public device address supplied by the installer. For a batch, give each device only its own enrollment credential. Never enter the device’s private key in the console.</p>
+    <p>For one device, copy the device address from the installer. For many devices, give each device only its own enrollment file. Never enter a device’s private key here.</p>
     <ManifestDownload />
   </div>;
 }

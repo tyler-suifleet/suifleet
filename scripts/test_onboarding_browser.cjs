@@ -62,7 +62,7 @@ function audit() {
     const screenshots = process.env.SCREENSHOT_DIR;
     // Every width: no horizontal overflow, controls inside the viewport and WCAG AA text contrast.
     async function layout(name) {
-      for (const width of [320, 390, 768, 1280]) {
+      for (const width of [320, 375, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         const result = await page.evaluate(audit);
         assert.deepEqual(result.overflow, [], `${name} ${width}px overflow`);
@@ -84,13 +84,12 @@ function audit() {
     else assert.equal(await page.evaluate(() => window.acceptance.wallets().includes("Sign in with Google")), false);
 
     const connect = page.getByRole("button", { name: "Connect Wallet", exact: true });
-    const readiness = page.getByRole("region", { name: "Pilot readiness", exact: true });
-    const readinessSummary = page.getByText("Before your first device: capacity, fees and budgets", { exact: true });
+    const fleetNextLine = page.getByText("Next, create your fleet above, then add funds for your devices.", { exact: true });
     await connect.waitFor();
     for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 640 }, { width: 1280, height: 900 }]) {
       await page.setViewportSize(viewport);
       await page.evaluate(() => window.scrollTo(0, 0));
-      assert.equal(await readiness.isVisible(), false, "Budget details start collapsed");
+      assert.equal(await page.getByRole("region", { name: "Pilot readiness", exact: true }).count(), 0, "Add funds has no repeated readiness checklist");
       const box = await connect.boundingBox();
       assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, `Connect Wallet is in the first ${viewport.width}px viewport`);
       if (screenshots) await page.screenshot({ path: path.join(screenshots, `onboarding-${manifest.network}-${cold ? "cold-" : ""}first-viewport-${viewport.width}.png`) });
@@ -104,11 +103,12 @@ function audit() {
       await page.getByRole("button", { name: "Connect Wallet", exact: true }).click();
       await page.getByRole("button", { name: "SuiFleet Acceptance Wallet", exact: false }).click();
       await page.getByRole("button", { name: "Create default fleet", exact: true }).waitFor();
-      await page.getByText("Create your first fleet", { exact: true }).waitFor();
+      await fleetNextLine.waitFor();
       await page.getByText("No fleets yet", { exact: true }).waitFor({ state: "attached" });
       assert.equal(await page.getByText("Restricted fleet content", { exact: true }).count(), 0);
-      await page.getByText("How to fund this address", { exact: true }).click();
-      await page.getByText("Send SUI to your address from another wallet or an exchange.", { exact: false }).waitFor();
+      await page.getByText("Send SUI to your address to get started", { exact: true }).waitFor();
+      await page.locator("#step-funding").getByRole("button", { name: "Copy", exact: true }).waitFor();
+      assert.equal(await page.locator("#step-funding").getByRole("slider").count(), 0, "No planner before a fleet exists");
       await page.evaluate(() => window.acceptance.fund());
       await page.getByRole("button", { name: "Refresh account and inventory" }).click();
       await progress.getByText("Funds available", { exact: true }).waitFor();
@@ -128,16 +128,16 @@ function audit() {
       await page.evaluate(() => window.acceptance.staleFleet(true));
       await progress.getByText("Choose a fleet", { exact: true }).waitFor();
       await next.filter({ hasText: "Choose an accessible fleet" }).waitFor();
-      assert.equal(await page.getByText("Create your first fleet", { exact: true }).count(), 0);
+      assert.equal(await fleetNextLine.count(), 0);
       assert.equal(await page.getByRole("button", { name: "Create default fleet", exact: true }).count(), 0);
       assert.equal(await register.isDisabled(), true);
       await page.evaluate(() => window.acceptance.staleFleet(false));
-      await page.getByText("Create your first fleet", { exact: true }).waitFor();
+      await fleetNextLine.waitFor();
       const funding = page.locator("#step-funding");
-      const budgetWarning = funding.getByRole("alert").filter({ hasText: "Device operating budget could not be verified." });
-      const payment = funding.getByRole("heading", { name: "Fund the device operating budget" });
+      const budgetWarning = funding.getByRole("alert").filter({ hasText: "Your device funds could not be checked." });
+      const payment = funding.getByRole("heading", { name: "Plan your device costs" });
       for (const [administrator, message, screenshot] of [
-        [true, "Device limit reached: 1 active devices, limit 1", "full-fleet"],
+        [true, "Your plan covers 1 device.", "full-fleet"],
         [false, "An organization administrator must register devices.", "member-fleet"],
       ]) {
         await page.evaluate((value) => window.acceptance.setFleetAdministrator(value), administrator);
@@ -145,16 +145,60 @@ function audit() {
         await warning.waitFor();
         await payment.waitFor();
         await budgetWarning.waitFor();
-        assert.equal(await readiness.isVisible(), false);
+        if (administrator) assert.equal(await warning.getByRole("link", { name: "Upgrade on Billing", exact: true }).getAttribute("href"), "/billing");
         const paymentTop = (await payment.boundingBox()).y;
         assert.ok((await warning.boundingBox()).y < paymentTop);
         assert.ok((await budgetWarning.boundingBox()).y < paymentTop);
         assert.equal(await register.isDisabled(), true);
         await layout(screenshot);
       }
+      // The planner: five sliders with plain defaults, one estimate, and the deposit prefilled from it.
+      const slider = (name) => funding.getByRole("slider", { name, exact: true });
+      assert.equal(await funding.getByRole("slider").count(), 5);
+      for (const [name, value, text] of [["Devices", "1", "1 device"], ["Months to cover", "3", "3 months"], ["Health reports", "1", "Daily"], ["Log uploads", "1", "Weekly"], ["Keep logs for", "1", "1 month"]]) {
+        assert.equal(await slider(name).inputValue(), value, `${name} default`);
+        assert.equal(await slider(name).getAttribute("aria-valuetext"), text, `${name} label`);
+      }
+      await funding.getByText("Estimated cost for 3 months", { exact: true }).waitFor();
+      assert.match(await funding.getByText("Your wallet shows the exact amount before you approve.", { exact: false }).innerText(), /exact amount/);
+      assert.doesNotMatch(await funding.innerText(), /epoch|MIST|Cost breakdown|object ID/i, "no technical terms or breakdown table");
+      const total = funding.getByTestId("plan-sui");
+      const oneDevice = await total.innerText();
+      await slider("Devices").fill("50");
+      await funding.getByText("50 devices", { exact: true }).waitFor();
+      await page.waitForFunction((before) => document.querySelector('[data-testid="plan-sui"]').textContent !== before, oneDevice);
+      const fiftyDevices = await total.innerText();
+      assert.ok(parseFloat(fiftyDevices.replace(/,/g, "")) > parseFloat(oneDevice.replace(/,/g, "")), `${fiftyDevices} > ${oneDevice}`);
+      // Sliders are keyboard operable with a visible focus outline.
+      await slider("Devices").focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "plan-months");
+      assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none");
+      await page.keyboard.press("ArrowRight");
+      await funding.getByText("Estimated cost for 4 months", { exact: true }).waitFor();
+      await slider("Log uploads").fill("0");
+      assert.equal(await slider("Keep logs for").isDisabled(), true, "retention is not asked while log uploads are off");
+      // A readable budget replaces the failure with the deposit, prefilled with the estimate.
+      await page.evaluate(() => window.acceptance.budgetReady());
+      await budgetWarning.waitFor({ state: "detached" });
+      const deposit = funding.getByRole("textbox", { name: "Amount to add (SUI)" });
+      assert.equal(await funding.getByRole("button", { name: "Add funds", exact: true }).count(), 1, "one primary funding action");
+      await deposit.waitFor();
+      const shown = (await total.innerText()).replace(/ SUI$/, "").replace(/,/g, "");
+      assert.equal(await deposit.inputValue(), shown, "deposit is prefilled from the estimate");
+      await slider("Devices").fill("100");
+      await page.waitForFunction((before) => document.querySelector('[data-testid="plan-sui"]').textContent.replace(/ SUI$/, "").replace(/,/g, "") !== before, shown);
+      assert.equal(await deposit.inputValue(), (await total.innerText()).replace(/ SUI$/, "").replace(/,/g, ""), "deposit follows the estimate");
+      assert.equal(await funding.getByRole("link", { name: "Manage funds and spending limits on Billing", exact: true }).getAttribute("href"), "/billing/#funds");
+      await layout("planner");
+      if (screenshots) for (const width of [375, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await funding.screenshot({ path: path.join(screenshots, `onboarding-${manifest.network}-add-funds-${width}.png`) });
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
       assert.equal(await page.evaluate(() => window.acceptance.signCalls()), 0);
       assert.deepEqual(errors, []);
-      console.log("PASS: cold-start desktop/mobile signed-out, optional sign-in unavailable, connected-no-fleet funding/faucet, preview/cancel, capacity/reporting disclosures and restricted content gate, full and non-admin fleet warnings before payment, budget verification failure; no signing");
+      console.log("PASS: cold-start desktop/mobile signed-out, optional sign-in unavailable, connected-no-fleet funding/faucet, preview/cancel, restricted content gate, full and non-admin fleet warnings before payment, budget verification failure, planner slider defaults/keyboard/estimate updates and deposit prefill; no signing");
       return;
     }
     // Disconnected: one clear next action, later steps honestly waiting, no advanced operations.
@@ -167,23 +211,10 @@ function audit() {
     await page.getByText("You hold this fleet’s keys", { exact: true }).waitFor();
     await layout("disconnected");
 
-    // The funding section keeps capacity and budget details reachable by keyboard.
-    await readinessSummary.focus();
-    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none");
-    await page.keyboard.press("Enter");
-    await readiness.getByText("The storage budget funds files and logs separately.", { exact: false }).waitFor();
-    for (const [name, href] of [["Check device capacity →", "/entitlements"], ["Check account approval fees →", "#step-funding"], ["Check device operating budget →", "/budget"]]) {
-      await page.keyboard.press("Tab");
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent), name);
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), href);
-      assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none");
-      assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.activeElement).outlineWidth) > 0), `${name} has a visible focus outline`);
-    }
+    // Signed out, Add funds asks only for sign-in: no repeated checklist or explanations.
+    await page.locator("#step-funding").getByText("Sign in to see your balance.", { exact: true }).waitFor();
     assert.equal(await page.locator("#step-funding").count(), 1);
-    await layout("readiness-expanded");
-    await readinessSummary.focus();
-    await page.keyboard.press("Space");
-    assert.equal(await readiness.isVisible(), false);
+    assert.doesNotMatch(await page.locator("#step-funding").innerText(), /Before your first device|Create your first fleet|epoch|MIST/);
 
     for (const [name, slug] of [["Install the device client", "install"], ["Enrollment guide", "enrollment"], ["Publish and deploy components", "components"]]) {
       const guide = page.getByRole("link", { name, exact: true });
@@ -192,29 +223,30 @@ function audit() {
 
     await page.getByRole("button", { name: "Connect Wallet", exact: true }).click();
     await page.getByRole("button", { name: "SuiFleet Acceptance Wallet", exact: false }).click();
-    await page.getByText("Fund this address before registering.", { exact: false }).waitFor();
+    await page.getByText("Send SUI to your address to get started", { exact: true }).waitFor();
+    await page.locator("#step-funding").getByText(address, { exact: true }).waitFor();
     await page.getByLabel("Network fee balance 0 SUI", { exact: true }).waitFor();
     await progress.getByText("Not funded", { exact: true }).waitFor();
     await next.filter({ hasText: "Add SUI to this account" }).waitFor();
     assert.equal(await register.isDisabled(), true);
     await page.getByText("SuiFleet Acceptance Wallet", { exact: true }).waitFor();
-    const technical = page.getByText("Technical details", { exact: true });
-    await technical.click();
-    await page.getByText("0 SUI (0 MIST)", { exact: true }).waitFor();
-    await readinessSummary.click();
-    await readiness.getByText("This account needs SUI for the network fee when you register or deploy.", { exact: true }).waitFor();
+    const copy = page.locator("#step-funding").getByRole("button", { name: "Copy", exact: true });
+    await page.getByRole("button", { name: "Refresh account and inventory" }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Copy");
+    await copy.waitFor();
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), "none");
     await layout("zero-balance");
-    await readinessSummary.click();
 
     // Ownership transfer is progressive disclosure with its warnings intact, and opens by keyboard.
-    const handover = page.getByRole("link", { name: "Open fleet handover", exact: true });
+    const handover = page.getByRole("link", { name: "Transfer fleet ownership in Settings", exact: true });
     assert.equal(await handover.isVisible(), false);
     await page.getByText("Advanced: move fleet ownership", { exact: true }).focus();
     await page.keyboard.press("Enter");
     await handover.waitFor();
-    assert.equal(await handover.getAttribute("href"), "/handover");
+    assert.match(await handover.getAttribute("href"), /^\/settings\/?#transfer-ownership$/);
     await page.getByText("The recipient must confirm control", { exact: false }).waitFor();
-    await page.getByText("Handover is resumable, not fleet-wide atomic", { exact: false }).waitFor();
+    await page.getByText("finished steps cannot be undone", { exact: false }).waitFor();
     await page.getByText("verify the recipient’s authority", { exact: false }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Transfer owner capability" }).count(), 0);
     assert.equal(await page.getByRole("textbox", { name: "New owner address" }).count(), 0);
@@ -222,8 +254,8 @@ function audit() {
     await page.evaluate(() => window.acceptance.fund());
     await page.getByRole("button", { name: "Refresh account and inventory" }).click();
     await page.getByLabel("Network fee balance 1 SUI", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Send SUI to your address to get started", { exact: true }).count(), 0);
     await progress.getByText("Funds available", { exact: true }).waitFor();
-    await page.getByText("1 SUI (1,000,000,000 MIST)", { exact: true }).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Register device" && !b.disabled));
     // The signing account stays visible next to the action; the page refuses a wallet account on another network.
     const signer = await page.getByText("You will sign as", { exact: false }).innerText();
@@ -239,14 +271,14 @@ function audit() {
     await page.getByRole("alert").filter({ hasText: "User rejected signing" }).waitFor({ state: "detached" });
 
     assert.doesNotMatch(await page.locator("#root").innerText(), /fleet budget|network budget/i);
-    assert.match(await page.locator("#root").innerText(), /device operating budget/i);
+    assert.match(await page.locator("#step-funding").innerText(), /Your balance/);
     // A budget depleted while approval is open gets an actionable message.
     await page.evaluate(() => window.acceptance.budgetRace());
     await register.click();
     const budgetError = page.getByRole("alert").filter({ hasText: "no longer has enough SUI" });
     await budgetError.waitFor();
     assert.doesNotMatch(await budgetError.innerText(), /MoveAbort|abort code/);
-    assert.match(await budgetError.innerText(), /Fund the device operating budget/);
+    assert.match(await budgetError.innerText(), /Add funds for your devices/);
     await page.evaluate(() => window.acceptance.reset());
 
     // Duplicate submission: a double activation while the wallet is open signs once.
@@ -279,14 +311,14 @@ function audit() {
     await page.getByRole("button", { name: "Refresh account and inventory" }).click();
     await page.getByRole("status").filter({ hasText: "was registered but is not listed yet" }).waitFor({ state: "detached" });
     await page.getByRole("alert").filter({ hasText: "already registered with this address" }).waitFor({ state: "detached" });
-    const confirmation = page.getByText("Confirmation details", { exact: true });
+    const confirmation = page.getByText("Details for support", { exact: true });
     await confirmation.click();
     await page.getByText("Confirmed transaction " + "1".repeat(32) + ".", { exact: false }).waitFor();
     await confirmation.click();
     await page.getByRole("listitem").filter({ hasText: /^First Pi$/ }).waitFor();
     await progress.getByText("1 registered", { exact: true }).waitFor();
     await next.filter({ hasText: "Deploy a component" }).waitFor();
-    assert.equal(await page.getByRole("link", { name: "Deploy a component", exact: true }).getAttribute("href"), "/firmware");
+    assert.equal(await page.getByRole("link", { name: "Deploy a component", exact: true }).getAttribute("href"), "/updates");
     // Registration never claims installation or online health.
     assert.equal(await progress.getByText(/online|installed|healthy/i).count(), 0);
     // A confirmed registration clears the form so it cannot be resubmitted unchanged.
@@ -329,7 +361,7 @@ function audit() {
     await progress.getByText("Not connected", { exact: true }).waitFor();
     assert.deepEqual(externalSlushRequests, [], "No external Slush metadata requests");
     assert.deepEqual(errors, []);
-    console.log(`PASS: browser onboarding ${manifest.network} progress/next action, connect, readable balance with exact details, zero-gas gate, disclosed recipient-confirmed handover, keyboard focus, registration and inventory, duplicate-submit guard (including past the pending timeout), insufficient-budget race message, rejection, wall-clock/epoch expiry, network mismatch, unavailable balance/inventory, 320/390/768/1280px layout and AA contrast, disconnect; fixture wallet/network only`);
+    console.log(`PASS: browser onboarding ${manifest.network} progress/next action, connect, readable balance with exact details, zero-gas gate, disclosed recipient-confirmed handover, keyboard focus, registration and inventory, duplicate-submit guard (including past the pending timeout), insufficient-budget race message, rejection, wall-clock/epoch expiry, network mismatch, unavailable balance/inventory, 320/375/390/768/1280px layout and AA contrast, disconnect; fixture wallet/network only`);
   } finally {
     if (browser) await browser.close();
     if (server) await new Promise((resolve) => server.close(resolve));

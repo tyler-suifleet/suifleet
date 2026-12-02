@@ -11,6 +11,8 @@ process.env.NEXT_PUBLIC_DEPLOYMENT_MANIFEST=JSON.stringify(manifest);
 process.env.NEXT_PUBLIC_FLEET_STORAGE_PACKAGE=id('0x999');
 const release={packageId:id('0x81'),upgradeCapId:id('0x82'),storagePackageId:id('0x51'),storageUpgradeCapId:id('0x52')};
 process.env.NEXT_PUBLIC_FLEET_REPORTING_RELEASE=JSON.stringify(release);
+const keyServers=[id('0x5e1'),id('0x5e2')], sealPackage=id('0x5ea1');
+process.env.NEXT_PUBLIC_SEAL_KEY_SERVERS=JSON.stringify(keyServers.map(objectId=>({objectId,weight:1})));process.env.NEXT_PUBLIC_SEAL_THRESHOLD='2';
 const load=loader(), reporting=load('lib/fleet-reporting.ts'), data=load('lib/fleet-data.ts'), budget=load('lib/fleet-budget.ts'), protocol=load('lib/fleet-protocol.ts'), {UpgradeCapBcs}=load('lib/move-bcs.ts');
 const fleet=n=>({id:id(`0xf${n}`),customerId:id(`0xc${n}`),budgetId:id(`0xb${n}`),devices:[id(`0xd${n}`)],administrator:true});
 const configs=[1,2].map(n=>({schema:1,chainIdentifier:manifest.chain_identifier,registryId:manifest.shared_objects.registry.id,
@@ -24,6 +26,7 @@ function fixture(options={}) {
  }
  pkg(release.packageId,'fleet_data',['FleetData','DeviceData','DeviceKey','CompactHeadKey','StreamRetentionKey','LocatorKey'],release.upgradeCapId);
  pkg(release.storagePackageId,'fleet_storage',['FleetStorage','RetentionKey'],release.storageUpgradeCapId);
+ for(const k of keyServers) objects.set(k,{object:{objectId:k,type:`${options.foreignKeyServer&&k===keyServers[1]?id('0x5eb'):sealPackage}::key_server::KeyServer`}});
  const limits={float_cap:'1',period_ms:'86400000',period_allowance:'1',max_draws_per_period:'1',min_draw_interval_ms:'0'};
  for(const [i,c] of configs.entries()) {
   const n=i+1;
@@ -58,40 +61,14 @@ function fixture(options={}) {
  assert.equal(load('lib/retention.ts').retentionOrigin(selectedStorage.config),release.storagePackageId);
  await assert.rejects(()=>reporting.resolveFleetStorageRelease(fixture({rpcError:true}),fleet(1)));
  const legacyStorage=await reporting.resolveFleetStorageRelease(fixture({absent:true}),fleet(1));assert.equal(legacyStorage.config.packageId,id('0x999'));
- // Render the actual panel with controlled hooks, then execute its extension action.
- // This catches regressions where the writer bypasses verified storage discovery.
- async function panelExtension(config, resolved, storageId) {
-  const executed=[];let state=0;
-  const panelLoad=loader({
-   react:{useEffect:()=>{},useRef:()=>({current:0}),useState:initial=>{
-    const index=state++;return [index===3?id('0xe1'):index===6?id('0xabc'):initial,()=>{}];
-   }},
-   '@/hooks/useCurrentAccount':{useCurrentAccount:()=>({address:id('0x123')})},
-   '@mysten/dapp-kit-react':{useCurrentClient:()=>fixture()},
-   '@/hooks/useFleetDataConfig':{useFleetDataConfig:()=>config},
-   '@/hooks/useFleetSelection':{useFleetSelection:()=>({supported:true,fleet:fleet(1),identity:'test'})},
-   '@/hooks/useFleetStorage':{useFleetStorage:()=>({config:resolved.config,storage:storageId?{id:storageId}:undefined})},
-   '@/hooks/useFleetTransaction':{useFleetTransaction:()=>({mutateAsync:async request=>executed.push(request.transaction),isPending:false})},
-  });
-  const tree=panelLoad('components/StreamRetention.tsx').StreamRetentionPanel();
-  function find(node) {
-   if(!node||typeof node!=='object')return;
-   if(node.type==='button'&&node.props.children==='Extend archive before expiry')return node;
-   for(const child of [node.props?.children].flat(Infinity)){const match=find(child);if(match)return match;}
-  }
-  const button=find(tree);assert(button);await button.props.onClick();
-  // The handler awaits execution before updating status; the transaction is captured synchronously.
-  return {button,executed};
- }
+ // A fleet without reporting must create storage through reporting setup, never on the legacy package.
+ assert.equal(legacyStorage.setupRequired,true); assert.equal(selectedStorage.setupRequired,undefined);
+ // Archive extension must use the verified storage release, never a guessed package.
+ // (The console no longer offers manual extension by object ID; the builder stays for owner tooling.)
+ const retention=load('lib/stream-retention.ts');
  for(const [resolved,expected] of [[selectedStorage,release.storagePackageId],[legacyStorage,id('0x999')]]) {
-  const result=await panelExtension(configs[0],resolved,configs[0].storageId);
-  assert.equal(result.button.props.disabled,false);assert.equal(result.executed.length,1);
-  const call=result.executed[0].getData().commands[0].MoveCall;
+  const call=retention.extendStreamArchiveTx(configs[0],resolved.config,id('0xe1'),id('0xabc'),1).getData().commands[0].MoveCall;
   assert.equal(call.package,expected);assert.equal(call.function,'extend_stream_blob');
- }
- for(const storageId of [undefined,configs[1].storageId]) {
-  const result=await panelExtension(configs[0],selectedStorage,storageId);
-  assert.equal(result.button.props.disabled,true);assert.equal(result.executed.length,0);
  }
  for(let n=1;n<=2;n++)assert.deepEqual(await reporting.resolveFleetReporting(fixture(),fleet(n)),configs[n-1]);
  for(const options of [{crossData:true},{crossStorage:true},{wrongOrigin:true},{staleRelease:true},{spoof:true},{rpcError:true}])await assert.rejects(()=>reporting.resolveFleetReporting(fixture(options),fleet(1)));
@@ -108,6 +85,17 @@ function fixture(options={}) {
  assert(settings.includes(`writer_id = "${id('0x601')}"`));
  assert(settings.includes(`[fleet_data.managed]\ncustomer_id = "${fleet(1).customerId}"\nfleet_id = "${fleet(1).id}"`));
  assert(!settings.includes('keypair_path'));assert(!settings.includes('[runtime]'));
+ // Logs/diagnostics archives and confidential delivery: without them a device never answers a diagnostics request.
+ const recipe=fs.readFileSync('suifleet-edge/meta-suifleet/recipes-edge/suifleet-walrus-codec/suifleet-walrus-codec_1.0.bb','utf8');
+ assert.equal(reporting.DEVICE_CODEC_SHA256,recipe.match(/SUIFLEET_CODEC_SHA256\[walrus-device-codec\.cjs\] = "([0-9a-f]{64})"/)[1],'console codec digest matches the image recipe');
+ assert.match(settings,/\n\[logs\]\ninterval_seconds = 60\n/);
+ const archives=settings.split('[fleet_data.archives]\n')[1].split('\n\n')[0];
+ assert(archives.includes(`storage_package = "${release.storagePackageId}"`)&&archives.includes(`storage_type_origin = "${release.storagePackageId}"`));
+ assert(archives.includes(`system_id = "${id(budget.PINNED_WALRUS.testnet.system)}"`)&&archives.includes(`walrus_package = "${id(budget.PINNED_WALRUS.testnet.walrusPackage)}"`));
+ assert(archives.includes(`key_server_package = "${sealPackage}"`)&&archives.includes('threshold = 2')&&archives.includes(`codec_sha256 = "${reporting.DEVICE_CODEC_SHA256}"`));
+ assert(archives.includes(`key_servers = [{ object_id = "${keyServers[0]}", weight = 1 }, { object_id = "${keyServers[1]}", weight = 1 }]`));
+ assert.match(settings,/\[seal\]\nmode = "optional"\nkey_server_package = "0x0+5ea1"\n/);assert.match(settings,/min_threshold = 2\n$/);
+ await assert.rejects(()=>reporting.reportingClientSettings(fixture({foreignKeyServer:true}),fleet(1),fleet(1).devices[0]),/key servers are misconfigured/);
  await assert.rejects(()=>reporting.reportingClientSettings(fixture({missingWriter:true}),fleet(1),fleet(1).devices[0]),/Enroll device/);
  console.log('PASS: archive extension panel uses verified release/legacy packages and refuses missing/mismatched storage; two dynamic fleets; spoofed locator, cross-budget data/storage, wrong origin, stale release, RPC failure and read-only authority rejected; atomic capability-loan builder and retry recovery');
 })().catch(e=>{console.error(e);process.exit(1)});

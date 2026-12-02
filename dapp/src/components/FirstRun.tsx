@@ -11,15 +11,15 @@ import { normalizeSuiAddress } from "@mysten/sui/utils";
 import { BudgetEnrollment } from "./BudgetEnrollment";
 import { NETWORK } from "@/lib/constants";
 import { verifyDeployment } from "@/lib/deployment-manifest";
-import { displaySui, formatSui, onboardingConfig, onboardingProgress, registrationInput, shortAddress, type OnboardingStep, type StepState } from "@/lib/onboarding";
+import { displaySui, onboardingConfig, onboardingProgress, registrationInput, shortAddress, type OnboardingStep, type StepState } from "@/lib/onboarding";
 import { budgetSupported, buildRegisterAndEnrollTx, defaultReserve, canFundEnrollment, enrollmentError } from "@/lib/fleet-budget";
-import { formatToken, type Estimate } from "@/lib/network-costs";
-import { CardFunding, DepositForm, EstimatePanel, useFleetBudget } from "@/components/FleetBudget";
+import type { Estimate } from "@/lib/network-costs";
+import { useFleetBudget } from "@/components/FleetBudget";
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useDevices } from "@/hooks/useDevices";
 import { useFleetTransaction, type TransactionPhase } from "@/hooks/useFleetTransaction";
 import { docsUrl } from "@/lib/device-client";
-import { PilotReadiness } from "@/components/PilotReadiness";
+import { FundingSection, usd } from "@/components/FundingPlanner";
 import { DeviceClientHelp } from "@/components/DeviceClientHelp";
 import { usePendingRows } from "@/hooks/usePendingRows";
 
@@ -109,7 +109,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
   return <div className="max-w-4xl space-y-6 text-sm text-gray-900">
     <header className="space-y-1">
       <h1 className="text-2xl font-semibold tracking-tight">Get started with SuiFleet</h1>
-      <p className="text-gray-700">Network fees are paid in SUI from your wallet. Device capacity and storage are purchased separately.</p>
+      <p className="text-gray-700">Network fees are paid in SUI from your wallet. Your plan and device funds are on Billing.</p>
     </header>
 
     {next && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950">
@@ -132,13 +132,9 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           <li>Keep your sign-in account and its recovery methods current. SuiFleet cannot reset ownership.</li>
           <li>Never share a seed phrase, login token or device key.</li>
           <li>Disconnect on shared computers.</li>
+          {config.enabled && <li>If you sign in with Google, losing that Google account can mean losing your fleet and funds.</li>}
         </ul>
       </div>
-      <Disclosure summary="About account custody and sessions">
-        <p>When Google sign-in is configured, a Google zkLogin address is controlled by your Google account and Enoki’s app-specific salt service. Losing that account can mean losing your fleet and funds. Enoki availability is also required to sign in and generate proofs.</p>
-        <p>Your sign-in session expires periodically. Sign in again when prompted.</p>
-        <p>For a business fleet, use stronger custody such as a hardware-backed extension wallet or multisig before making large deposits. Move ownership with the recipient-confirmed fleet handover (under Advanced below) while you still have account access.</p>
-      </Disclosure>
     </StepCard>
 
     <nav aria-label="Onboarding progress">
@@ -155,55 +151,43 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
 
     <StepCard id="funding" index={2} title="Add funds" state={steps[1].state}>
       {account && fleet && capacity && (!capacity.available || !capacity.administrator) &&
-        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">
-          {!capacity.administrator ? "An organization administrator must register devices." : deviceCapacityMessage(fleet.activeDevices, fleet.deviceLimit)}{" "}
-          <Link className={LINK} href="/entitlements">Check device capacity</Link>
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+          {!capacity.administrator ? "An organization administrator must register devices." : <>Your plan covers {fleet.deviceLimit.toString()} {fleet.deviceLimit === BigInt(1) ? "device" : "devices"}. <Link className={LINK} href="/billing">Upgrade on Billing</Link></>}
         </p>}
       {account && budgets.isError && <p role="alert" className="text-red-800">
-        Device operating budget could not be verified. Check the <Link className={LINK} href="/budget">Device and storage budgets page</Link> before depositing again.
+        Your device funds could not be checked. Check <Link className={LINK} href="/billing/#funds">Billing</Link> before adding more.
       </p>}
-      <Disclosure summary="Before your first device: capacity, fees and budgets">
-        <PilotReadiness connected={!!account} capacity={fleet ? { used: fleet.activeDevices, limit: fleet.deviceLimit, administrator: fleet.administrator } : undefined}
-          balance={state.isSuccess ? state.data : undefined} balanceFailed={state.isError}
-          deviceBudget={budget?.balance} budgetChecked={budgets.isSuccess} budgetFailed={budgets.isError} />
-      </Disclosure>
-      {!account ? <p className="text-gray-700">Sign in to check your SUI balance.</p> : <>
-        {state.isPending && <p role="status">Checking deployment and account balance…</p>}
+      {!account ? <p className="text-gray-700">Sign in to see your balance.</p> : <>
+        {state.isPending && <p role="status">Checking your balance…</p>}
         {state.error && <p role="alert" className="text-red-800">{state.error.message}</p>}
-        {state.isSuccess && <div className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-2xl font-semibold" aria-label={`Network fee balance ${displaySui(state.data)}`}>{displaySui(state.data)}</span>
-          <span className="text-gray-700">available for network fees</span>
-        </div>}
-        {state.isSuccess && (BigInt(state.data) === BigInt(0)
-          ? <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">Fund this address before registering. Send SUI to <span className="break-all font-mono">{account.address}</span>.</p>
-          : <p className="text-gray-700">Adding a device costs a small network fee. Your approval app shows the amount before you confirm. This account balance is separate from your device operating budget.</p>)}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={state.isFetching} onClick={async () => {
-            const [balance, inventory] = await Promise.all([state.refetch(), devices.refetch()]);
-            // A successful refresh is the inventory to trust; an earlier failure message is stale.
-            if (balance.isSuccess && inventory.isSuccess) setError(null);
-          }} className={SECONDARY}>Refresh account and inventory</button>
-          {state.isFetching && !state.isPending && <span className="text-gray-600">Refreshing…</span>}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-slate-500">Your balance</p>
+            {state.isSuccess && <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-2xl font-semibold tracking-tight text-slate-900" aria-label={`Network fee balance ${displaySui(state.data)}`}>{displaySui(state.data)}</span>
+              {BigInt(state.data) > BigInt(0) && estimate && <span className="text-slate-600">≈ {usd(Number(state.data) / 1e9 * estimate.quote.usd.SUI)}</span>}
+            </p>}
+          </div>
+          <div className="flex items-center gap-2">
+            {state.isFetching && !state.isPending && <span className="text-slate-600">Refreshing…</span>}
+            <button type="button" aria-label="Refresh account and inventory" disabled={state.isFetching} onClick={async () => {
+              const [balance, inventory] = await Promise.all([state.refetch(), devices.refetch()]);
+              // A successful refresh is the inventory to trust; an earlier failure message is stale.
+              if (balance.isSuccess && inventory.isSuccess) setError(null);
+            }} className={SECONDARY}>Refresh</button>
+          </div>
         </div>
-        <Disclosure summary="How to fund this address">
-          <p>Send SUI to your address from another wallet or an exchange. Check the address before sending.</p>
-        </Disclosure>
-        {firstFleet && <div className="rounded-md border border-blue-200 bg-blue-50 p-4"><h3 className="font-semibold">Create your first fleet</h3><p>After funding account fees, use Create default fleet above and review its preview. A new customer has zero device capacity: check Device capacity before registration. If checkout is not configured, ask the operator how capacity can be enabled; an account or device operating budget deposit cannot buy capacity.</p><p>Then choose reporting funds and spending limits on Device and storage budgets. Device reporting uses separate funds; creating a fleet does not fund it. Registration stays unavailable until fleet access and capacity are verified.</p></div>}
-        {(!selection.supported || !!fleet) && budgetSupported() && <div className="space-y-3 rounded-md border border-gray-200 p-4">
-          <h3 className="font-semibold">Fund the device operating budget</h3>
-          <p className="text-gray-700">Your account balance pays for actions you approve. The device operating budget is separate: prepay device network costs and set spending limits. Each device receives a small starting balance and can refill only within those limits.</p>          <EstimatePanel onEstimate={setEstimate} />
-          <h4 className="font-semibold">Fund by card (optional)</h4>
-          <CardFunding asset="SUI" amount={estimate ? formatToken(estimate.suiDepositMist) : "1"} />
-          <h4 className="font-semibold">Deposit</h4>
-          <DepositForm suggestedMist={estimate?.suiDepositMist} />
-          <p className="text-gray-700">Manage the balance, per-device usage and limits on the <Link className={LINK} href="/budget">Device and storage budgets page</Link>.</p>
+        {state.isSuccess && BigInt(state.data) === BigInt(0) && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+          <p className="font-medium">Send SUI to your address to get started</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="break-all font-mono">{account.address}</span>
+            <CopyButton text={account.address} />
+          </p>
         </div>}
-        <Disclosure summary="Technical details">
-          <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
-                        <dt className="text-gray-600">Address</dt><dd className="break-all font-mono">{account.address}</dd>
-            {state.isSuccess && <><dt className="text-gray-600">Exact balance</dt><dd>{formatSui(state.data)} ({BigInt(state.data).toLocaleString("en-US")} MIST)</dd></>}
-          </dl>
-        </Disclosure>
+        {firstFleet && <p className="text-gray-700">Next, create your fleet above, then add funds for your devices.</p>}
+        {(!selection.supported || !!fleet) && budgetSupported() && <div>
+          <FundingSection defaultDevices={fleet && fleet.activeDevices > BigInt(0) ? Number(fleet.activeDevices) : devices.data?.length || 10} onEstimate={setEstimate} />
+        </div>}
       </>}
     </StepCard>
 
@@ -211,7 +195,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
       {!account ? <p className="text-gray-700">Connect your account and add funds first.</p> : <>
         <p className="text-gray-700">Check that your organization has device capacity, then install the SuiFleet client on the device, then copy the device address it prints. Registration adds the device to your account and authorizes it to connect. It does not install software or confirm that the device is online.</p>
         <DeviceClientHelp variant="address" />
-        {fleet && <p role="status">{fleet.activeDevices.toString()} active devices / {fleet.deviceLimit.toString()} allowed across this customer’s fleets. {fleet.activeDevices >= fleet.deviceLimit && deviceCapacityMessage(fleet.activeDevices, fleet.deviceLimit)} <Link className={LINK} href="/entitlements">Device capacity</Link></p>}
+        {fleet && <p role="status">{fleet.activeDevices >= fleet.deviceLimit ? <>{deviceCapacityMessage(fleet.activeDevices, fleet.deviceLimit)} <Link className={LINK} href="/billing">Billing</Link></> : `Your plan covers ${fleet.deviceLimit.toString()} devices; ${fleet.activeDevices.toString()} in use.`}</p>}
         {devices.error && <p role="alert" className="text-red-800">Inventory unavailable: {devices.error.message}. Refresh before retrying a registration.</p>}
         {devices.isLoading && <p role="status">Loading inventory…</p>}
         {pending.waiting.map((row) => <p key={row.id} role="status" className="text-gray-700">{row.label}: registered · adding to your inventory…</p>)}
@@ -259,25 +243,24 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           </div>
         </form>
         <div aria-live="polite">{phase && <p className="text-blue-900">{PHASE[phase]}</p>}</div>
-        {message?.address === account.address && <div className="rounded-md border border-green-300 bg-green-50 px-4 py-3 text-green-950"><p role="status">Device registered. It is not online until its client starts and sends a report.</p><details><summary>Confirmation details</summary><p className="break-all">{message.text}</p></details></div>}
+        {message?.address === account.address && <div className="rounded-md border border-green-300 bg-green-50 px-4 py-3 text-green-950"><p role="status">Device registered. It is not online until its client starts and sends a report.</p><details><summary>Details for support</summary><p className="break-all">{message.text}</p></details></div>}
         {error?.address === account.address && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-red-950">{error.text}</p>}
       </>}
     </StepCard>
 
     <StepCard id="update" index={4} title="Deploy a first update" state={steps[3].state}>
-      <p className="text-gray-700">Publish a version in Software library, then choose the device that should receive it. The update applies after the device client is running and picks it up; check results on Deployments.</p>
+      <p className="text-gray-700">Publish a version in Software, then choose the device that should receive it. The update applies after the device client is running and picks it up; check results on Deployments.</p>
       {steps[3].state === "current"
-        ? <Link className={PRIMARY} href="/firmware">Deploy a component</Link>
+        ? <Link className={PRIMARY} href="/updates">Deploy a component</Link>
         : <p className="text-gray-600">Available after you register a device.</p>}
     </StepCard>
 
     {account && <details className="group rounded-lg border border-gray-200 bg-white">
       <summary className={`cursor-pointer select-none rounded-lg px-5 py-4 font-semibold ${FOCUS}`}>Advanced: move fleet ownership</summary>
       <div className="space-y-3 border-t border-gray-200 px-5 py-4 text-gray-800">
-        <p>While this account can still sign, use recipient-confirmed fleet handover to move to an extension wallet or multisig. The recipient must confirm control before you execute any transfer; verify its signing and recovery procedure first.</p>
-        <p>Inventory device owner capabilities, group administration and retained native deployment records together. Pause rollouts and admission before starting. Handover is resumable, not fleet-wide atomic: incomplete transfers can stop existing deployments from applying. Cancellation or expiry does not undo completed steps.</p>
-        <p>Catalog-bound deployments need replacement; credentials, provider access and funds need separate cutover. Follow the handover inventory and verify the recipient’s authority before retiring this account.</p>
-        <Link className={LINK} href="/handover">Open fleet handover</Link>
+        <p>Use fleet handover to move this fleet to another wallet while this account still works. Pause rollouts first. The recipient must confirm control before anything moves.</p>
+        <p>If a handover stops partway, some updates may stop applying, and finished steps cannot be undone. Funds and other accounts move separately. Verify the recipient’s authority before you stop using this account.</p>
+        <Link className={LINK} href="/settings/#transfer-ownership">Transfer fleet ownership in Settings</Link>
       </div>
     </details>}
   </div>;
@@ -317,9 +300,9 @@ function Check() {
 }
 
 
-function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
-  return <details className="rounded-md border border-gray-200">
-    <summary className={`cursor-pointer select-none rounded-md px-3 py-2 font-medium text-gray-800 ${FOCUS}`}>{summary}</summary>
-    <div className="space-y-2 border-t border-gray-200 px-3 py-2 text-gray-700">{children}</div>
-  </details>;
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return <button type="button" className={SECONDARY} onClick={async () => {
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
+  }}>{copied ? "Copied" : "Copy"}</button>;
 }

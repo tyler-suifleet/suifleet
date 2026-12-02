@@ -1,7 +1,7 @@
 import React, { useSyncExternalStore } from 'react';
 import {createRoot} from 'react-dom/client';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import AdministrationPage from '../../dapp/src/app/handover/page';
+import { TransferOwnership as AdministrationPage } from '../../dapp/src/components/TransferOwnership';
 import * as real from '../../dapp/src/lib/fleet-handover';
 import {fleet_handover_ProposedBcs} from '../../dapp/src/lib/fleet-protocol';
 import {moveType} from '../../dapp/src/lib/deployment-manifest';

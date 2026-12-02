@@ -149,6 +149,26 @@ impl Queue {
         if let Err(error)=result {self.journal.entries.truncate(previous);self.journal.next=next;return Err(error);}
         self.items.extend(items);Ok(())
     }
+    pub fn has_upload(&self, stream: &str, upload: &str) -> bool {
+        self.journal.entries.iter().any(|e| e.stream == stream && e.upload == upload)
+    }
+    /// Queue one whole daemon-produced file as independently indexed chunks.
+    /// All chunks commit together; an already queued upload is a no-op.
+    pub fn submit_file(&mut self, stream: &str, key: &str, content_type: &str, upload: &str, bytes: &[u8]) -> anyhow::Result<()> {
+        if self.has_upload(stream, upload) { return Ok(()); }
+        anyhow::ensure!(bytes.len() as u64 <= MAX_FILE, "opaque file too large");
+        let chunks = bytes.len().max(1).div_ceil(CHUNK) as u32;
+        let mut items = Vec::new();
+        for chunk in 0..chunks {
+            let start = chunk as usize * CHUNK; let part = &bytes[start..(start + CHUNK).min(bytes.len())];
+            items.push(Item {sequence:self.journal.next+chunk as u64,
+                descriptor:Metadata {stream:stream.into(),key:key.into(),content_type:content_type.into(),metadata:Default::default(),
+                    upload:upload.into(),chunk,chunks,total_size:bytes.len() as u64,size:part.len() as u64,sha256:Sha256::digest(part).to_vec()},
+                data:STANDARD.encode(part),source_sequence:None});
+        }
+        for item in &items { item.descriptor.validate()?; }
+        self.submit_message(items)
+    }
     /// Called only after independently read anchor AND item index verification.
     pub fn retire(&mut self, sequences: &[u64]) -> anyhow::Result<()> {
         let old=std::mem::take(&mut self.journal.entries);
@@ -164,6 +184,8 @@ pub fn handle(state_dir: &Path, stream: &str, payload: &serde_json::Value) -> an
     struct Put { descriptor: Metadata, data_base64: String }
     let put: Put = serde_json::from_value(payload.clone())?;
     anyhow::ensure!(put.descriptor.stream == stream, "opaque scope differs from authorized stream");
+    // Device log/diagnostics/crash files are produced only by the daemon.
+    anyhow::ensure!(!crate::fleet_archive::is_bundle_stream(stream), "stream name is reserved for device log files");
     let bytes = STANDARD.decode(put.data_base64)?;
     let seq = Queue::load(state_dir, false)?.submit(put.descriptor, &bytes, None)?;
     Ok(serde_json::json!({"sequence":seq,"state":"queued","storage_acknowledged":false}))
@@ -258,6 +280,31 @@ impl Message {
         {let queue=Queue::open(&dir).unwrap();assert!(queue.items()[0].descriptor.metadata.is_empty());}
         std::fs::remove_dir_all(dir).unwrap();
     }
+    #[test] fn device_log_streams_are_reserved_for_the_daemon() {
+        let dir=std::env::temp_dir().join(format!("sf139-reserved-{}",rand::random::<u128>()));
+        for stream in crate::fleet_archive::BUNDLE_STREAMS {
+            let mut m=metadata(&[0]);m.stream=stream.into();
+            assert!(handle(&dir,stream,&serde_json::json!({"descriptor":m,"data_base64":"AA=="})).is_err());
+        }
+        let _=std::fs::remove_dir_all(dir);
+    }
+    #[test] fn whole_files_chunk_atomically_and_retry_idempotently() {
+        let dir=std::env::temp_dir().join(format!("sf139-file-{}",rand::random::<u128>()));
+        let bytes=(0..CHUNK*2+1).map(|n|n as u8).collect::<Vec<_>>();
+        let mut q=Queue::open(&dir).unwrap();
+        q.submit_file("logs","logs_x.json","application/vnd.suifleet.logs+json",&"0a".repeat(32),&bytes).unwrap();
+        q.submit_file("logs","logs_x.json","application/vnd.suifleet.logs+json",&"0a".repeat(32),&bytes).unwrap();
+        assert!(q.has_upload("logs",&"0a".repeat(32)) && !q.has_upload("crash",&"0a".repeat(32)));
+        assert_eq!(q.items().len(),3);
+        assert_eq!(q.items().iter().map(|i|(i.descriptor.chunk,i.descriptor.size,i.source_sequence)).collect::<Vec<_>>(),
+            vec![(0,CHUNK as u64,None),(1,CHUNK as u64,None),(2,1,None)]);
+        q.submit_file("logs","empty.json","application/json",&"0b".repeat(32),&[]).unwrap();
+        assert_eq!(q.items().last().unwrap().descriptor.total_size,0);
+        drop(q);
+        let q=Queue::open(&dir).unwrap();
+        assert_eq!(q.items()[..3].iter().flat_map(|i|i.bytes().unwrap()).collect::<Vec<_>>(),bytes);
+        drop(q);std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test] fn authorized_topic_cannot_be_substituted() {
         assert!(handle(Path::new("/unused"),"other",&serde_json::json!({"descriptor":metadata(&[0]),"data_base64":"AA=="})).is_err());
     }
@@ -298,6 +345,12 @@ pub fn collect_streams(task: &crate::fleet_data::Task, names: &[String]) -> anyh
     let mut store=store.lock().unwrap();
     let mut queue=Queue::open(&task.state_dir)?;
     for name in names {
+        // Existing configs keep loading; a local stream that reuses a reserved
+        // device-log name stays in local custody rather than mixing into it.
+        if crate::fleet_archive::is_bundle_stream(name) {
+            tracing::warn!(stream = %name, "Walrus stream name is reserved for device log files; not exported");
+            continue;
+        }
         store.validate_walrus(name)?;
         if let Some((lost,messages))=store.export_batch(name,16,16*CHUNK,crate::telemetry::now_ms())? {
             anyhow::ensure!(lost == 0,"Walrus stream lost unacknowledged records");

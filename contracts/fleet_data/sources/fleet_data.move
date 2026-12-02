@@ -402,6 +402,67 @@ module fleet_data::fleet_data {
         writer.anchor_count = index + 1;
         writer.batch_seq = seq;
         event::emit(DataAnchored { fleet_id: object::id(fleet), device_id: writer.device_id, index, anchor });
+        // The blob anchored now was registered in the current (or a very recent)
+        // Walrus epoch, a safe lower bound for "now" without the System object.
+        sweep_anchors(fleet, writer, storage, blob.registered_epoch(), index);
+    }
+
+    /// Next anchor index cleanup-on-anchor examines. Starts at the first anchor
+    /// written after this upgrade, so older history is left to owner reclaim.
+    public struct SweepCursorKey has copy, drop, store {}
+    const SWEEP_SCAN: u64 = 2;
+
+    /// Cleanup on anchor: remove up to SWEEP_SCAN of this device's oldest index
+    /// entries whose storage has ended and whose blob fleet storage already
+    /// burned (cleanup on register), returning their deposits. Stops at the
+    /// first entry still stored; never touches the entry anchored now.
+    fun sweep_anchors(fleet: &FleetData, writer: &mut DeviceData, storage: &FleetStorage, epoch: u32, newest: u64) {
+        let ckey = SweepCursorKey {};
+        if (!df::exists(&writer.id, ckey)) { df::add(&mut writer.id, ckey, newest); return };
+        let mut cursor: u64 = *df::borrow(&writer.id, ckey);
+        let mut scanned = 0;
+        let mut pruned = vector[];
+        while (scanned < SWEEP_SCAN && cursor < newest) {
+            let key = AnchorKey { index: cursor };
+            if (df::exists(&writer.id, key)) {
+                let anchor: &Anchor = df::borrow(&writer.id, key);
+                if (anchor.end_epoch > epoch || fleet_storage::has_blob(storage, anchor.blob_object_id)) break;
+                let anchor: Anchor = df::remove(&mut writer.id, key);
+                remove_anchor_entries(writer, &anchor, cursor);
+                pruned.push_back(cursor);
+            };
+            cursor = cursor + 1;
+            scanned = scanned + 1;
+        };
+        *df::borrow_mut(&mut writer.id, ckey) = cursor;
+        if (!pruned.is_empty()) event::emit(AnchorsPruned { fleet_id: object::id(fleet), device_id: writer.device_id,
+            indices: pruned, burned: vector[], epoch });
+    }
+
+    /// The reuse marker, opaque items and compact head that belong to an anchor.
+    fun remove_anchor_entries(writer: &mut DeviceData, anchor: &Anchor, index: u64) {
+        if (df::exists(&writer.id, anchor.blob_object_id)) {
+            let _: bool = df::remove(&mut writer.id, anchor.blob_object_id);
+        };
+        let mut item = 0;
+        while (item < MAX_ANCHOR_ITEMS && df::exists(&writer.id, ItemKey { batch: anchor.seq, item })) {
+            let _: DataItem = df::remove(&mut writer.id, ItemKey { batch: anchor.seq, item });
+            item = item + 1;
+        };
+        let compact_key = CompactHeadKey { reserved: false };
+        if (df::exists(&writer.id, compact_key)
+            && df::borrow<CompactHeadKey, CompactHead>(&writer.id, compact_key).index == index) {
+            let _: CompactHead = df::remove(&mut writer.id, compact_key);
+        };
+    }
+
+    #[test_only]
+    public fun sweep_anchors_at_epoch_for_testing(fleet: &FleetData, writer: &mut DeviceData, storage: &FleetStorage, epoch: u32, newest: u64) {
+        sweep_anchors(fleet, writer, storage, epoch, newest)
+    }
+
+    public fun sweep_cursor(writer: &DeviceData): Option<u64> {
+        if (df::exists(&writer.id, SweepCursorKey {})) option::some(*df::borrow(&writer.id, SweepCursorKey {})) else option::none()
     }
 
     /// SF-129 owner reclaim of expired archive history. Removes each indexed
@@ -443,21 +504,9 @@ module fleet_data::fleet_data {
                 burn_expired(storage, budget, cap, epoch, blob_object_id);
                 burned.push_back(blob_object_id);
             } else assert!(anchor.end_epoch <= epoch, EUnexpired);
-            if (df::exists(&writer.id, blob_object_id)) {
-                let _: bool = df::remove(&mut writer.id, blob_object_id);
-            };
             // SF-139 opaque items index this anchor as batch `seq`, numbered
             // contiguously from 0 (at most 16); they expire with its archive.
-            let mut item = 0;
-            while (item < MAX_ANCHOR_ITEMS && df::exists(&writer.id, ItemKey { batch: anchor.seq, item })) {
-                let _: DataItem = df::remove(&mut writer.id, ItemKey { batch: anchor.seq, item });
-                item = item + 1;
-            };
-            let compact_key = CompactHeadKey { reserved: false };
-            if (df::exists(&writer.id, compact_key)
-                && df::borrow<CompactHeadKey, CompactHead>(&writer.id, compact_key).index == *index) {
-                let _: CompactHead = df::remove(&mut writer.id, compact_key);
-            };
+            remove_anchor_entries(writer, &anchor, *index);
         });
         event::emit(AnchorsPruned { fleet_id: object::id(fleet), device_id: writer.device_id,
             indices, burned, epoch });

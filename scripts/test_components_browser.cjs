@@ -92,7 +92,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     await crossCatalog.getByLabel("Semantic version").fill("1.4.2");
     const existingEntry = crossCatalog.getByRole("region", { name: "Existing library entry" });
     await existingEntry.getByText("Catalog 0x0000…000d · another of your publisher catalogs · linux/aarch64", { exact: true }).waitFor();
-    assert.equal(await existingEntry.getByRole("link", { name: "Deploy the existing version" }).getAttribute("href"), "/firmware?componentVersion=0x201");
+    assert.equal(await existingEntry.getByRole("link", { name: "Deploy the existing version" }).getAttribute("href"), "/updates?componentVersion=0x201");
     await crossCatalog.getByRole("button", { name: "Continue to platform artifacts" }).click();
     await crossCatalog.getByRole("alert").filter({ hasText: "com.acme.GatewayAgent 1.4.2 is already in your library, published from another of your publisher catalogs" }).waitFor();
     assert.equal(await crossCatalog.getByLabel("Artifact", { exact: true }).count(), 0, "cross-catalog duplicate must not reach artifact upload");
@@ -113,7 +113,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     const importEntry = crossCatalog.getByRole("region", { name: "Existing library entry" });
     await importEntry.getByText(`${example.recipe.ComponentName} ${example.recipe.ComponentVersion} is already in your library`, { exact: true }).waitFor();
     await importEntry.getByText("Catalog 0x0000…000d · another of your publisher catalogs · linux/x86_64", { exact: true }).waitFor();
-    assert.equal(await importEntry.getByRole("link", { name: "Deploy the existing version" }).getAttribute("href"), "/firmware?componentVersion=0x204");
+    assert.equal(await importEntry.getByRole("link", { name: "Deploy the existing version" }).getAttribute("href"), "/updates?componentVersion=0x204");
     const acknowledgeImport = crossCatalog.getByRole("checkbox", { name: "I reviewed these differences" });
     if (await acknowledgeImport.count()) await acknowledgeImport.check();
     await crossCatalog.getByRole("radio").nth(1).check();
@@ -216,7 +216,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     assert.equal(await publish.count(), 0, "confirmed version cannot be resubmitted");
     await page.getByRole("button", { name: "Back to library" }).click();
     await page.getByRole("heading", { name: componentName, exact: true }).waitFor();
-    await page.getByText("Public · unencrypted recipe").first().waitFor();
+    await page.getByText("Public · not encrypted").first().waitFor();
     await page.getByLabel("Search components and versions").fill("no-match");
     await page.getByRole("status").filter({ hasText: "No versions match" }).waitFor();
     await page.getByLabel("Search components and versions").fill("macos");
@@ -257,8 +257,8 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     assert.equal(await page.evaluate(() => window.componentsAcceptance.calls().length), 2, "removed publisher must not register using the successor wallet");
     await page.getByRole("button", { name: "Back to library" }).click();
     await page.getByRole("link", { name: "Deploy this version" }).click();
-    await page.waitForURL("**/firmware?componentVersion=0x111");
-    await page.getByText(`${componentName} ${componentVersion} · immutable catalog version. Each device selects its own platform.`, { exact: true }).waitFor();
+    await page.waitForURL(/\/(updates|firmware)\/?\?componentVersion=0x111$/);
+    await page.getByText(`${componentName} ${componentVersion} · published version. Each device gets the build for its platform.`, { exact: true }).waitFor();
     await page.getByRole("checkbox", { name: /Acceptance device/ }).waitFor();
     assert.equal(await page.getByText("Drop any file here", { exact: true }).count(), 0);
     assert.equal(await page.getByRole("region", { name: "Published version review" }).isVisible(), true);
