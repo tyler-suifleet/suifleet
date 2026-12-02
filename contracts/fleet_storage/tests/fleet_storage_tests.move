@@ -1390,4 +1390,72 @@ module fleet_storage::fleet_storage_tests {
         clock::destroy_for_testing(clock);
         ts::return_shared(c); ts::return_shared(f); ts::return_shared(fs); ts::return_shared(b); finish(s, system);
     }
+
+    // ── Cleanup on register ───────────────────────────────────────────────────
+
+    fun device_id_of(s: &mut ts::Scenario): ID {
+        ts::next_tx(s, DEVICE);
+        let cap = ts::take_from_address<DeviceCap>(s, DEVICE);
+        let id = device_cap::device_id(&cap);
+        ts::return_to_address(DEVICE, cap);
+        id
+    }
+
+    #[test]
+    fun registering_queues_uploads_and_sweeps_only_expired_ones_oldest_first() {
+        let (mut s, mut system) = setup(quota(POOL, 10));
+        let device = device_id_of(&mut s);
+        let short = stream_upload(&mut s, &mut system, 1);   // ends at epoch 1
+        let long = stream_upload(&mut s, &mut system, 5);    // ends at epoch 5
+        let (mut fs, budget, cap) = owner(&mut s);
+        let (head, tail) = fleet_storage::sweep_queue(&fs, device);
+        assert!(head == 0 && tail == 2);
+        assert!(fleet_storage::blob_count(&fs) == 2);
+        // Nothing has expired yet: the sweep removes nothing.
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 0);
+        assert!(fleet_storage::blob_count(&fs) == 2 && fleet_storage::has_blob(&fs, short));
+        // The short upload has expired; the long one is live and stops the sweep.
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 2);
+        assert!(!fleet_storage::has_blob(&fs, short) && fleet_storage::blob_record(&fs, short).is_none());
+        assert!(fleet_storage::has_blob(&fs, long) && fleet_storage::blob_count(&fs) == 1);
+        let (head, tail) = fleet_storage::sweep_queue(&fs, device);
+        assert!(head == 1 && tail == 2);
+        // Both expired: the queue drains.
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 5);
+        assert!(fleet_storage::blob_count(&fs) == 0);
+        let (head, tail) = fleet_storage::sweep_queue(&fs, device);
+        assert!(head == 2 && tail == 2);
+        owner_end(fs, budget, cap); finish(s, system);
+    }
+
+    #[test]
+    fun sweep_skips_uploads_the_owner_already_released_and_is_bounded() {
+        let (mut s, mut system) = setup(quota(POOL, 10));
+        let device = device_id_of(&mut s);
+        let a = stream_upload(&mut s, &mut system, 1);
+        let _b = stream_upload(&mut s, &mut system, 1);
+        let _c = stream_upload(&mut s, &mut system, 1);
+        let _d = stream_upload(&mut s, &mut system, 1);
+        let (mut fs, budget, cap) = owner(&mut s);
+        let released = fleet_storage::release_blob(&mut fs, &budget, &cap, a);
+        destroy(released);
+        // At most three entries per sweep, including the already released one.
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 9);
+        let (head, tail) = fleet_storage::sweep_queue(&fs, device);
+        assert!(head == 3 && tail == 4 && fleet_storage::blob_count(&fs) == 1);
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 9);
+        assert!(fleet_storage::blob_count(&fs) == 0);
+        owner_end(fs, budget, cap); finish(s, system);
+    }
+
+    #[test]
+    fun a_device_without_uploads_has_an_empty_queue() {
+        let (mut s, system) = setup(quota(POOL, 10));
+        let device = device_id_of(&mut s);
+        let (mut fs, budget, cap) = owner(&mut s);
+        fleet_storage::sweep_at_epoch_for_testing(&mut fs, device, 9);
+        let (head, tail) = fleet_storage::sweep_queue(&fs, device);
+        assert!(head == 0 && tail == 0);
+        owner_end(fs, budget, cap); finish(s, system);
+    }
 }
