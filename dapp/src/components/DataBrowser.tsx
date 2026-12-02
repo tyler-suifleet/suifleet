@@ -4,8 +4,9 @@ import { emptyDataFilters, filterData, rowId, textPreview, downloadName, exportB
 
 export type DataBrowserAdapter={
   page:()=>Promise<{rows:DataRow[];more:boolean}>;
-  open:(row:DataRow,signal?:AbortSignal)=>Promise<Uint8Array>;
-  upload:(rows:DataRow[],signal?:AbortSignal)=>Promise<Uint8Array>;
+  /** onStage reports plain progress text (network check, wallet approval, download). */
+  open:(row:DataRow,signal?:AbortSignal,onStage?:(text:string)=>void)=>Promise<Uint8Array>;
+  upload:(rows:DataRow[],signal?:AbortSignal,onStage?:(text:string)=>void)=>Promise<Uint8Array>;
   grant:(device:string,stream:string|undefined,reader:string,allowed:boolean)=>Promise<void>;
 };
 export function DataBrowser({adapter,devices,groups,owner,connected,scope}:{adapter:DataBrowserAdapter;devices:{id:string;name:string}[];groups:{objectId:string;name:string;deviceIds:string[]}[];owner:boolean;connected:boolean;scope:string}) {

@@ -13,7 +13,7 @@ import { ReportingReadiness } from "@/components/ReportingReadiness";
 import { StreamRetentionPanel } from "@/components/StreamRetention";
 import { DataUsage } from "@/components/DataUsage";
 import { PageHeader } from '@/components/ui';
-import { AccessRecord, ArchiveView } from '@/components/ArchiveSearch';
+import { AccessRecord, ArchiveView, archiveText } from '@/components/ArchiveSearch';
 import { ShadowDocuments } from '@/components/ShadowDocuments';
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useFleetDataConfig } from "@/hooks/useFleetDataConfig";
@@ -151,6 +151,8 @@ export default function FleetDataPage() {
   async function open(entry:ArchiveEntry) {
     if(!DATA_CONFIG || !SEAL_SETTINGS || !account)return;
     const current=generation.current;setBusy(true);close();discardFile();setMessage('');
+    const id=archiveId(entry),stage=(text:string)=>{if(current===generation.current)setProgress({id,text});};
+    stage('Checking network…');
     let allowed: Awaited<ReturnType<typeof authority>> | undefined;
     try {
       const manifest=requireManifest();await verifyDeployment(client);
@@ -159,6 +161,7 @@ export default function FleetDataPage() {
       allowed=await authority();
       if(!session.current || session.current.isExpired()) {
         const key=await SessionKey.create({address:account.address,packageId:DATA_CONFIG.typeOrigin,ttlMin:5,suiClient:client});
+        stage('Approve in your wallet…');
         const signed=await wallet.signPersonalMessage({message:key.getPersonalMessage(),account:connected,network:manifest.network});
         await key.setPersonalMessageSignature(signed.signature);
         if(current!==generation.current || (wallet.stores.$connection.get().account?.address!==account.address || wallet.stores.$currentNetwork.get()!==manifest.network)) throw Error('Account or network changed');
@@ -169,6 +172,7 @@ export default function FleetDataPage() {
       const decrypt=await archiveDecryptor(client,DATA_CONFIG,SEAL_SETTINGS,reading,allowed);
       const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
       const storage=client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus;
+      stage('Downloading, decrypting and verifying…');
       const result=await fetchVerifiedArchive(client,storage,DATA_CONFIG,entry.device,entry.index,WALRUS_AGGREGATOR,decrypt);
       await authority();
       if(current!==generation.current)return;
@@ -185,8 +189,8 @@ export default function FleetDataPage() {
           }
         }
       }
-    } catch {if(current===generation.current){note(entry,allowed?.kind,'refused');setMessage('Archive unavailable: identity, signature, policy, expiry, network or provider verification failed.');}}
-    finally{if(current===generation.current)setBusy(false);}
+    } catch {if(current===generation.current){note(entry,allowed?.kind,'refused');setMessage('Could not open this item: the wallet approval was declined, it has expired, or it could not be downloaded or verified. Try again.');}}
+    finally{if(current===generation.current){setBusy(false);setProgress(undefined);}}
   }
   async function diagnostics() {
     if(!DATA_CONFIG || !device)return;setMessage('');
@@ -235,13 +239,22 @@ export default function FleetDataPage() {
   async function openFile(item:UploadItem){
     if(!item.file)return;close();discardFile();setMessage('');
     const current=fileGeneration.current,abort=new AbortController();fileAbort.current=abort;setBusy(true);
+    const stage=(text:string)=>{if(current===fileGeneration.current&&!abort.signal.aborted)setProgress({id:item.id,text});};
+    stage('Checking network…');
     try{
       const whole=item.file.value.chunks>1&&uploadComplete(item);
-      const bytes=whole?await files.adapter.upload(item.parts!,abort.signal):await files.adapter.open(item.file,abort.signal);
+      const bytes=whole?await files.adapter.upload(item.parts!,abort.signal,stage):await files.adapter.open(item.file,abort.signal,stage);
       if(current!==fileGeneration.current||abort.signal.aborted){bytes.fill(0);return;}
       filePlain.current=bytes;setOpenedFile({item,bytes,complete:whole||item.file.value.chunks===1});
     }catch(e){if(current===fileGeneration.current&&!abort.signal.aborted)setMessage(`File unavailable: ${e instanceof Error?e.message:'verification failed'}.`);}
-    finally{if(current===fileGeneration.current)setBusy(false);}
+    finally{if(current===fileGeneration.current){setBusy(false);setProgress(undefined);}}
+  }
+  function save(bytes:BlobPart,name:string){const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
+  /** pi-lab-diag_diagnostics_2026-12-01_19-50.log, from what the record already holds. */
+  function archiveName(entry:ArchiveEntry){
+    const at=new Date(Number(entry.anchor.at_ms)),pad=(n:number)=>String(n).padStart(2,'0');
+    const stamp=Number.isFinite(at.getTime())?`${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())}_${pad(at.getHours())}-${pad(at.getMinutes())}`:`${entry.index}`;
+    return `${nameOf(entry.device).replace(/[^a-zA-Z0-9._-]+/g,'-')}_${['logs','diagnostics','crash'][Number(entry.anchor.kind)]??'logs'}_${stamp}.log`;
   }
   function downloadFile(){if(!openedFile?.item.file)return;const blob=new Blob([Uint8Array.from(openedFile.bytes)],{type:'application/octet-stream'}),link=document.createElement('a');
     link.href=URL.createObjectURL(blob);link.download=downloadName(openedFile.item.file)+(openedFile.complete&&openedFile.item.file.value.chunks>1?'-complete':'');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
@@ -262,12 +275,13 @@ export default function FleetDataPage() {
   const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
   const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
   const filtered=!!(device||kind||search.trim());
-  const [info,setInfo]=useState<string>();
+  const [info,setInfo]=useState<string>(),[progress,setProgress]=useState<{id:string;text:string}>();
   const preview=openedFile?.item.file?textPreview(openedFile.bytes,openedFile.item.file.value.content_type):undefined;
 
   const th='px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500';
   const td='px-3 py-1.5 align-middle';
   const linkButton='text-sky-700 hover:underline disabled:text-slate-400 disabled:no-underline';
+  const hide=(onClick:()=>void)=><button className="rounded px-2 py-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800" aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={onClick}>Hide ▴</button>;
   const when=(ms:number)=>ms?new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
   return <div className="space-y-3">
     <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
@@ -295,7 +309,9 @@ export default function FleetDataPage() {
                 <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>
                 <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):'—'}</td>
                 <td className={`${td} whitespace-nowrap text-right`}>
-                  <button className={linkButton} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>
+                  {progress?.id===item.id
+                    ? <span role="status" className="inline-flex items-center gap-1.5 text-slate-600"><span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />{progress.text}</span>
+                    : <button className={linkButton} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
                   <button className="ml-3 text-slate-400 hover:text-slate-700" aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}>ⓘ</button>
                 </td>
               </tr>
@@ -307,12 +323,13 @@ export default function FleetDataPage() {
               </td></tr>}
               {item.archive && opened && archiveId(opened)===item.id && archive && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-3">
                 <ShadowDocuments view={shadowDocumentsView(archive,opened.index,counts[opened.device] ?? 0)} index={opened.index} />
-                <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close} />
+                <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close}
+                  actions={<span className="ml-auto flex gap-2"><button className={button} onClick={()=>save(archiveText(archive),archiveName(opened))}>Download</button>{hide(close)}</span>} />
               </div></td></tr>}
               {openedFile && openedFile.item.id===item.id && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-2" aria-label="Verified data">
                 <p>Verified {openedFile.complete?'file':'part'} · {formatBytes(openedFile.bytes.length)} · {openedFile.item.file!.value.content_type}</p>
                 {preview!==undefined?<pre className="max-h-96 overflow-auto whitespace-pre-wrap" data-testid="data-preview">{preview}</pre>:<p>No preview for this file type or size. Download it instead.</p>}
-                <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button><button className={button} onClick={discardFile}>Close and discard</button></div>
+                <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button>{hide(discardFile)}</div>
                 <details><summary className="cursor-pointer">Share or export</summary><div className="mt-2 space-y-3">
                   {files.owner && <fieldset className="space-y-1"><legend className="font-medium">Share with another account</legend>
                     <label>Account address <input className="ml-1 rounded border px-2 py-1" value={reader} maxLength={66} onChange={e=>setReader(e.target.value)} /></label>

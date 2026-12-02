@@ -2,8 +2,12 @@
 // Verified archive log search and the session access record (SF-084).
 import { archiveSources, searchArchive, type AccessEntry, type LogQuery } from '@/lib/archive-search';
 import type { Archive } from '@/lib/fleet-bulk';
+import type { ReactNode } from 'react';
 
-export function ArchiveView({archive,index,query,setQuery,close}:{archive:Archive;index?:number;query:LogQuery;setQuery:(q:LogQuery)=>void;close:()=>void}) {
+/** Plain-text log for download: one line per verified record. */
+export function archiveText(archive:Archive){return archive.records.map(r=>`[${r.source}] ${r.line}`).join('\n')+'\n';}
+
+export function ArchiveView({archive,index,query,setQuery,close,actions}:{archive:Archive;index?:number;query:LogQuery;setQuery:(q:LogQuery)=>void;close:()=>void;actions?:ReactNode}) {
   let result: ReturnType<typeof searchArchive> | undefined, error='';
   try{result=searchArchive(archive,query);}catch(e){error=e instanceof Error?e.message:String(e);}
   return <section className="space-y-2" data-testid="archive-view">
@@ -12,7 +16,7 @@ export function ArchiveView({archive,index,query,setQuery,close}:{archive:Archiv
       <label>Search <input className="border rounded p-1" maxLength={256} value={query.text} onChange={e=>setQuery({...query,text:e.target.value})} /></label>
       <label>Source <select className="border rounded p-1" value={query.source} onChange={e=>setQuery({...query,source:e.target.value})}><option value="">All sources</option>{archiveSources(archive).map(s=><option key={s} value={s}>{s}</option>)}</select></label>
       <label><input type="checkbox" checked={query.caseSensitive} onChange={e=>setQuery({...query,caseSensitive:e.target.checked})} /> Match case</label>
-      <button className="border rounded p-1" onClick={close}>Close and discard</button>
+      {actions ?? <button className="border rounded p-1" aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={close}>Hide</button>}
     </div>
     {error ? <p role="alert">{error}</p> : result && <>
       <p data-testid="search-count">{result.matches.length}{result.truncated?'+':''} of {archive.records.length} records match{result.truncated?' (first 1000 shown)':''}.</p>

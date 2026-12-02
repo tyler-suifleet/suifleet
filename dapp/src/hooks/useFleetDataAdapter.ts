@@ -77,14 +77,16 @@ export function useFleetDataAdapter(checkOwner=true){
         }
         return {rows,cursor:page.cursor,hasNextPage:page.hasNextPage};
       }),
-      async open(row,signal){
+      async open(row,signal,onStage){
         signal?.throwIfAborted();
         if(!DATA_CONFIG||!SEAL_SETTINGS)throw Error('Configure fleet data and Seal providers before decrypting');
+        onStage?.('Checking network…');
         const currentVersion=version.current;const {manifest,current}=await check();
         const allowed=await authority();signal?.throwIfAborted();
         if(!session.current||session.current.isExpired()){
           const key=await SessionKey.create({address:account!.address,packageId:DATA_CONFIG.typeOrigin,ttlMin:5,suiClient:client});
           signal?.throwIfAborted();
+          onStage?.('Approve in your wallet…');
           const signed=await wallet.signPersonalMessage({message:key.getPersonalMessage(),account:current,network:manifest.network});
           await key.setPersonalMessageSignature(signed.signature);await check();signal?.throwIfAborted();
           if(version.current!==currentVersion)throw Error('Account, network or session changed');session.current=key;
@@ -95,17 +97,18 @@ export function useFleetDataAdapter(checkOwner=true){
         const decrypt=await scopedDecryptor(client,DATA_CONFIG,SEAL_SETTINGS,reading,row.device,row.value.stream,allowed);
         const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
         const storage=client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus;
+        onStage?.('Downloading, decrypting and verifying…');
         const bytes=await fetchDataItem(client,storage,DATA_CONFIG,row.device,row.batch,row.item,WALRUS_AGGREGATOR,decrypt);
         try{await check();const fresh=await authority();if(fresh.kind!==allowed.kind)throw Error('Fleet authority changed');signal?.throwIfAborted();if(version.current!==currentVersion||session.current!==reading||reading.isExpired())throw Error('Seal session changed or expired');return bytes;}
         catch(e){bytes.fill(0);throw e;}
       },
-      async upload(rows,signal){
+      async upload(rows,signal,onStage){
         signal?.throwIfAborted();
         if(!rows.length||rows.length>512)throw Error('Upload exceeds this visit limit');
         const first=rows[0];
         if(rows.length!==first.value.chunks||rows.some(r=>r.device!==first.device||r.value.upload!==first.value.upload||r.value.stream!==first.value.stream))throw Error('Incomplete or mixed upload');
         const parts:{index:DataRow['value'];bytes:Uint8Array}[]=[];
-        try{for(const row of rows)parts.push({index:row.value,bytes:await this.open(row,signal)});signal?.throwIfAborted();
+        try{for(const row of rows)parts.push({index:row.value,bytes:await this.open(row,signal,onStage)});signal?.throwIfAborted();
           const result=assembleDataItems(parts);if(session.current?.isExpired()){result.fill(0);throw Error('Seal session expired');}return result;}
         finally{for(const part of parts)part.bytes.fill(0);}
       },

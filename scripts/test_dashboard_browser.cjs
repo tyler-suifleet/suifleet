@@ -204,7 +204,7 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     const archivePersisted = await page.evaluate(() => Object.values(localStorage).join("\n"));
     for (const secret of ["Shadow state snapshot", '"speed":1', '"mode":"eco"']) assert.ok(!archivePersisted.includes(secret), "no decrypted archive persisted; public event history may be cached");
     assert.ok(await page.evaluate(() => Object.keys(localStorage).every(k => k.startsWith("suifleet-history-v1:"))), "only public chain discovery may persist");
-    await page.getByRole("button", { name: "Close and discard" }).click();
+    await page.getByRole("button", { name: "Hide" }).click();
     await waitText(page, "Archive closed.");
     assert.ok(!(await page.textContent("body")).includes("ERROR disk full"));
     await page.close();
