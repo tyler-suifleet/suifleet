@@ -41,6 +41,25 @@ class SiteTest(unittest.TestCase):
                 self.assertIn(route, labels)
                 self.assertEqual(step['console_label'], labels[route])
 
+    def test_software_links_to_the_update_composer_and_results(self):
+        steps = build.load_json(SITE / 'guide/steps.json')['steps']
+        by_id = {step['id']: step for step in steps}
+        self.assertEqual(by_id['publish-version']['console_route'], 'components/')
+        dapp = SITE.parent / 'dapp/src'
+        software = (dapp / 'app/components/page.tsx').read_text()
+        self.assertRegex(software, r'href=\{`/updates\?componentVersion=[^`]+`\}[^>]*>Deploy this version</Link>')
+        updates = (dapp / 'app/updates/page.tsx').read_text()
+        self.assertIn('>New update</button>', updates)
+        self.assertIn('<NewUpdate ', updates)
+        self.assertIn('<UpdateHistory ', updates)
+        self.assertIn('<ActiveRollouts ', updates)
+        for step_id, destination in [('deploy-group', 'Update history'),
+                                     ('staged-rollout', 'Active rollouts')]:
+            with self.subTest(step=step_id):
+                actions = ' '.join(by_id[step_id]['actions'])
+                self.assertIn('New update', actions)
+                self.assertIn(destination, actions)
+
     def test_batch_enrollment_explains_download_gate_and_historical_footage(self):
         step = next(s for s in build.load_json(SITE / 'guide/steps.json')['steps']
                     if s['id'] == 'enroll-batch')

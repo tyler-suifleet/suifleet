@@ -95,8 +95,10 @@ class DocsTest(unittest.TestCase):
         # Administration moved into Settings → Advanced → Transfer fleet ownership.
         console = (build.ROOT / "dapp/src/components/TransferOwnership.tsx").read_text()
         settings = (build.ROOT / "dapp/src/app/settings/page.tsx").read_text()
-        self.assertIn('id="transfer-ownership"', settings)
-        self.assertIn('title: "Advanced"', settings)
+        navigation = (build.ROOT / "dapp/src/components/ConsoleNavigation.tsx").read_text()
+        self.assertRegex(navigation, r'href: "/settings",\s*label: "Settings"')
+        self.assertIn('id: "advanced", title: "Advanced"', settings)
+        self.assertRegex(settings, r'id="transfer-ownership"[^>]*>\s*\{advancedOpened && <TransferOwnership />\}')
         self.assertIn("**Settings** → **Advanced** → **Transfer fleet ownership**", guide)
         for label in ["Transfer fleet ownership", "Choose what to transfer",
                       "New administrator’s account address", "Resources you manage",

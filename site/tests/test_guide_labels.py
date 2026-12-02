@@ -57,7 +57,9 @@ class GuideLabelsTest(unittest.TestCase):
         self.assertEqual(label, 'Funds for your devices')
         self.assertEqual(by_id['fund']['console_route'], 'billing/#funds')
         self.assertIn(f'go to {label}', by_id['fund']['actions'][0])
-        self.assertIn('<BillingFunds />', (ROOT / 'dapp/src/app/billing/page.tsx').read_text())
+        billing = (ROOT / 'dapp/src/app/billing/page.tsx').read_text()
+        self.assertIn('<PageHeader title="Billing"', billing)
+        self.assertIn('<BillingFunds />', billing)
         recorder = (ROOT / 'site/guide/record_guide.cjs').read_text()
         self.assertIn(f'name: "{label}", exact: true', recorder)
         self.assertIn(f'label="Billing → {label}"', (ROOT / 'dapp/src/app/budget/page.tsx').read_text())
@@ -96,13 +98,20 @@ class GuideLabelsTest(unittest.TestCase):
         self.assertIn('>Create storage budget</button>', (ROOT / 'dapp/src/components/FleetBudget.tsx').read_text())
         funds = (ROOT / 'dapp/src/components/BillingFunds.tsx').read_text()
         self.assertIn('>Storage funds</h3>', funds)
-        self.assertIn('<StoragePanel', funds)
+        self.assertIn('<StoragePanel ', funds)
+        self.assertIn('<FundingSection ', funds)
+        limits = 'Spending limits and per-device balances'
+        self.assertIn(f'>{limits}</summary>', funds)
+        self.assertIn(limits, ' '.join(fund['actions']))
         planner = (ROOT / 'dapp/src/components/FundingPlanner.tsx').read_text()
         self.assertIn('Plan your device costs', planner)
+        self.assertIn('<DepositForm compact ', planner)
         self.assertIn('Plan your device costs', ' '.join(fund['actions']))
         deposit = (ROOT / 'dapp/src/components/FleetBudget.tsx').read_text()
         for label in ('Amount to add (SUI)', '"Add funds"'):
             self.assertIn(label, deposit)
+        self.assertIn('Amount to add (SUI)', ' '.join(fund['actions']))
+        self.assertTrue(any(action.startswith('Click Add funds') for action in fund['actions']))
 
     def test_current_guide_sources_have_no_obsolete_budget_terms(self):
         for name in ('steps.json', 'lessons.json', 'narration.json', 'record_guide.cjs'):
