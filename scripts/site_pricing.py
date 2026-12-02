@@ -164,7 +164,7 @@ def render(prices, policy, plan_digest, costs=None):
         '</details>',
         '</div></section>',
         '<section class="section"><div class="wrap"><div class="price-band">',
-        f'<div><h2>Larger fleet or a pilot?</h2><p class="lead">Over {band:,} devices, or piloting with a small team? We’ll quote it for you.</p></div>',
+        f'<div><h2>Running a larger fleet?</h2><p class="lead">Over {band:,} devices, or need custom terms? We’ll quote it for you.</p></div>',
         '<div><a class="button dark" href="/contact/">Talk to us</a></div>',
         '</div></div></section>',
         '<section class="section flush-top"><div class="wrap">',
