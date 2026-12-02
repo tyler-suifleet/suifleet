@@ -28,7 +28,7 @@ export default function RolloutsPage() {
   const { fleet } = useFleetSelection();
   const dataConfig = useFleetDataConfig();
   const client = useCurrentClient(); const account = useCurrentAccount();
-  const { data: deployments = [] } = useDeployments();
+  const deploymentList = useDeployments(); const deployments = deploymentList.data ?? [];
   const devices = useDevices(); const cache = useQueryClient(); const submitting = useRef(false);
   const [message,setMessage] = useState(""); const [created,setCreated] = useState("");
 
@@ -77,7 +77,7 @@ export default function RolloutsPage() {
     {error && <p role="alert">{error}</p>}{readError && <p role="alert">{readError.message}</p>}
     {message && <p role="status" className="break-all">{message} {created && <a className="underline" href="#rollout-panel" onClick={()=>{setSelected(created);setCandidates("");}}>Open created rollout panel</a>}</p>}
     <RolloutBuilder key={`${account?.address}/${fleet?.id ?? ''}`} busy={pending} create={input=>submit(async()=>buildRolloutTx(input, fleet ? undefined : await rolloutAnnouncements(client,account!.address,input.cohorts.flat()),fleet),true)} />
-    <RolloutOverview deployments={deployments.filter(d => d.schemaVersion === "3")} select={id=>{setSelected(id);setCandidates("");}} />
+    <RolloutOverview loading={deploymentList.isPending} loadError={deploymentList.error} deployments={deployments.filter(d => d.schemaVersion === "3")} select={id=>{setSelected(id);setCandidates("");}} />
     <label>Rollout <select className="border p-2" disabled={pending} value={selected} onChange={e => {setSelected(e.target.value);setCandidates("");}}><option value="">Select…</option>{deployments.filter(d => d.schemaVersion === "3").map(d => <option key={d.deploymentId} value={d.deploymentId}>{d.componentName} {d.version} · {d.deploymentId}</option>)}</select></label>
     {memberDevices.error && <p role="status">Some member names are unavailable: {memberDevices.error.message}</p>}
     {rollout && <div id="rollout-panel" className="space-y-3 border p-4">
@@ -100,12 +100,15 @@ function progressOf(rollout: Rollout): RolloutProgress | string {
 
 const STAGE = { done: "Done", current: "Current", pending: "Pending" } as const;
 
-function RolloutOverview({ deployments, select }: { deployments: DeploymentEvent[]; select: (id: string) => void }) {
+function RolloutOverview({ deployments, select, loading, loadError }: { deployments: DeploymentEvent[]; select: (id: string) => void; loading?: boolean; loadError?: Error | null }) {
   const client = useCurrentClient();
   const ids = deployments.map(d => d.deploymentId);
   const { data, error } = useQuery({ queryKey: ["rollout-overview", ...ids], enabled: ids.length > 0, refetchInterval: 60_000,
     queryFn: () => Promise.all(ids.map(async id => { try { return progressOf(await readRollout(client, id)); }
       catch (e) { return `Rollout record unavailable: ${e instanceof Error ? e.message : String(e)}`; } })) });
+  // Never report "none" before the list has loaded: a slow read is not an empty list.
+  if (loadError && !ids.length) return <p role="alert">Rollouts unavailable: {loadError.message}</p>;
+  if (loading) return <p role="status">Loading your staged rollouts…</p>;
   if (!ids.length) return <p>No staged rollouts created by this account.</p>;
   if (error) return <p role="alert">Rollout records unavailable: {error.message}</p>;
   return <table className="text-sm w-full text-left" data-testid="rollout-overview"><thead><tr><th>Rollout</th><th>State</th><th>Stage</th><th>Granted</th><th>Applied / failed</th><th>Failure threshold</th></tr></thead>
