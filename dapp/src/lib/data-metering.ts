@@ -77,3 +77,8 @@ export async function readDataMeter(client: Pick<SuiGrpcClient, 'getObject' | 'l
   return { streams: rows, writtenEncodedBytes: sum('writtenEncodedBytes'), retainedBytes: sum('retainedBytes'), storedBytes: sum('storedBytes'), storedByteMs: sum('storedByteMs'), records };
 }
 
+
+/** React Query hashes keys with JSON.stringify, which rejects bigint: price fields enter the key as strings. */
+export function scheduleQueryKey(schedule?: { epoch: number; storagePrice: bigint; writePrice: bigint; epochDurationMs: number; firstEpochStartMs: number }) {
+  return schedule ? [schedule.epoch, String(schedule.storagePrice), String(schedule.writePrice), schedule.epochDurationMs, schedule.firstEpochStartMs] : null;
+}

@@ -4,7 +4,7 @@ import { useCurrentClient } from '@mysten/dapp-kit-react';
 import { useQuery } from '@tanstack/react-query';
 import { useFleetStorage } from '@/hooks/useFleetStorage';
 import { useWalrusState } from './FleetBudget';
-import { readDataMeter } from '@/lib/data-metering';
+import { readDataMeter, scheduleQueryKey } from '@/lib/data-metering';
 import { useFleetDataConfig } from '@/hooks/useFleetDataConfig';
 import { useFleetSelection } from '@/hooks/useFleetSelection';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
@@ -19,7 +19,7 @@ export function DataUsage() {
   const schedule = useWalrusState(config);
   const matchesFleet = !DATA_CONFIG || (!!budget && !!storage && normalizeSuiAddress(budget.id) === DATA_CONFIG.budgetId && normalizeSuiAddress(storage.id) === DATA_CONFIG.storageId);
   const usage = useQuery({
-    queryKey: ['data-meter', NETWORK, selection.identity, storage?.id, budget?.id, config?.storageOrigin ?? config?.packageId, schedule.data],
+    queryKey: ['data-meter', NETWORK, selection.identity, storage?.id, budget?.id, config?.storageOrigin ?? config?.packageId, scheduleQueryKey(schedule.data)],
     enabled: matchesFleet && !!storage && !!budget && !!config && !!schedule.data,
     refetchInterval: 60000,
     queryFn: () => {
