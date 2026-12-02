@@ -29,7 +29,8 @@ export default function DeploymentsPage() {
   const [view, setView] = useState<"devices" | "deployments">("devices");
   const account = useCurrentAccount();
   const client = useCurrentClient();
-  const { mutate: signAndExecute, isPending } = useFleetTransaction();
+  const { mutate: signAndExecute, mutateAsync, isPending } = useFleetTransaction();
+  const [deleting, setDeleting] = useState<{ label: string; step: number } | null>(null);
   const failure = useTransactionFeedback();
 
   return (
@@ -58,6 +59,7 @@ export default function DeploymentsPage() {
       {deployments.length > 0 && <DeploymentReclaimPanel deployments={deployments} />}
       {error && <p role="alert" className="text-sm text-red-600">Failed to load deployments: {error.message}</p>}
       <TransactionFeedback feedback={failure.feedback} onDismiss={failure.clear} />
+      {deleting && <p role="status" className="text-sm">Deleting {deleting.label}: step {deleting.step}. Approve each step in your wallet; finished receipts are cleaned up before the record is removed and its deposit returned.</p>}
       <div className="bg-white border border-gray-200 rounded">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-gray-400">Loading…</div>
@@ -97,16 +99,21 @@ export default function DeploymentsPage() {
                     { onSuccess: () => refetch(), onError: (err) => failure.report(err, `Changing the update window of “${d.componentName} ${d.version}”`) }
                   ); }}
                   onDelete={async () => {
-                    if (!confirm(`Delete deployment "${d.componentName} ${d.version}"? This cannot be undone.`)) return;
-                    const action = `Deleting “${d.componentName} ${d.version}”`;
+                    const label = `“${d.componentName} ${d.version}”`;
+                    if (!confirm(`Delete deployment "${d.componentName} ${d.version}"? Cleanup can take several wallet approvals. This cannot be undone.`)) return;
+                    const action = `Deleting ${label}`;
                     failure.clear();
-                    try { signAndExecute(
-                      { transaction: await buildDeleteDeploymentStepTx(client, d.deploymentId, d.schemaVersion, fleet) },
-                      {
-                        onSuccess: () => setTimeout(() => refetch(), 3000),
-                        onError: (err) => failure.report(err, action),
+                    const exists = () => client.getObject({ objectId: d.deploymentId }).then(() => true, () => false);
+                    try {
+                      // Receipt cleanup runs in bounded steps; continue until the record itself is gone.
+                      for (let step = 1; step <= 40 && await exists(); step++) {
+                        setDeleting({ label, step });
+                        await mutateAsync({ transaction: await buildDeleteDeploymentStepTx(client, d.deploymentId, d.schemaVersion, fleet) });
+                        await new Promise(resolve => setTimeout(resolve, 1500));
                       }
-                    ); } catch (error) { failure.report(error, action); }
+                      if (await exists()) throw new Error("Deletion is not finished; choose Delete again to continue");
+                    } catch (error) { failure.report(error, action); }
+                    finally { setDeleting(null); setTimeout(() => refetch(), 3000); }
                   }}
                 />
               ))}
