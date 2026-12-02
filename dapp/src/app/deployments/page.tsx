@@ -59,7 +59,7 @@ export default function DeploymentsPage() {
       {deployments.length > 0 && <DeploymentReclaimPanel deployments={deployments} />}
       {error && <p role="alert" className="text-sm text-red-600">Failed to load deployments: {error.message}</p>}
       <TransactionFeedback feedback={failure.feedback} onDismiss={failure.clear} />
-      {deleting && <p role="status" className="text-sm">Deleting {deleting.label}: step {deleting.step}. Approve each step in your wallet; finished receipts are cleaned up before the record is removed and its deposit returned.</p>}
+      {deleting && <p role="status" className="text-sm">Deleting {deleting.label}: step {deleting.step}. Approve each step in your wallet. The deposit is returned when the record is removed.</p>}
       <div className="bg-white border border-gray-200 rounded">
         {isLoading ? (
           <div className="p-8 text-center text-sm text-gray-400">Loading…</div>
@@ -193,16 +193,13 @@ function DeploymentRow({
             )) : (
               <span
                 className="inline-flex px-2 py-1 rounded bg-gray-200 text-gray-700"
-                title="No receipts from the current contracts. Older contract versions let any address write legacy statuses, or accepted reports from since-revoked device keys, so none are shown. A device report through the current contracts discards them and adds a verified receipt; redeploy if you need one now."
+                title="No verified result from these devices yet. Results appear after a device reports. Deploy again if you need a result now."
               >
-                Unverified: no signed device receipts yet
+                No verified device results yet
               </span>
             )}
-            {d.recipeBlobId && <span>Recipe: <span className="font-mono text-gray-500">{d.recipeBlobId}</span></span>}
-            {d.schemaVersion === "2" ? <CatalogDeploymentStorage deploymentId={d.deploymentId} /> : d.recipeBlobId ? <ReleaseRecipeStorage recipeBlobId={d.recipeBlobId} deploymentId={d.deploymentId} /> : <span>No recipe blob</span>}
-            {d.artifactSha256 && <span>SHA256: <span className="font-mono text-gray-500">{d.artifactSha256.slice(0, 16)}…</span></span>}
+            {d.schemaVersion === "2" ? <CatalogDeploymentStorage deploymentId={d.deploymentId} /> : d.recipeBlobId ? <ReleaseRecipeStorage recipeBlobId={d.recipeBlobId} deploymentId={d.deploymentId} /> : <span>No install instructions</span>}
           </div>
-          <details className="mt-2 text-xs text-gray-500"><summary className="cursor-pointer text-blue-700">Technical details</summary><p>Update ID: <span className="font-mono break-all">{d.deploymentId}</span></p></details>
         </td>
       </tr>
     </>

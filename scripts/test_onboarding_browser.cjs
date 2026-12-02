@@ -107,7 +107,6 @@ function audit() {
       await page.getByText("Create your first fleet", { exact: true }).waitFor();
       await page.getByText("No fleets yet", { exact: true }).waitFor({ state: "attached" });
       assert.equal(await page.getByText("Restricted fleet content", { exact: true }).count(), 0);
-      await page.getByText("How to fund this address", { exact: true }).click();
       await page.getByText("Send SUI to your address from another wallet or an exchange.", { exact: false }).waitFor();
       await page.evaluate(() => window.acceptance.fund());
       await page.getByRole("button", { name: "Refresh account and inventory" }).click();
@@ -198,9 +197,6 @@ function audit() {
     await next.filter({ hasText: "Add SUI to this account" }).waitFor();
     assert.equal(await register.isDisabled(), true);
     await page.getByText("SuiFleet Acceptance Wallet", { exact: true }).waitFor();
-    const technical = page.getByText("Technical details", { exact: true });
-    await technical.click();
-    await page.getByText("0 SUI (0 MIST)", { exact: true }).waitFor();
     await readinessSummary.click();
     await readiness.getByText("This account needs SUI for the network fee when you register or deploy.", { exact: true }).waitFor();
     await layout("zero-balance");
@@ -214,7 +210,7 @@ function audit() {
     await handover.waitFor();
     assert.equal(await handover.getAttribute("href"), "/handover");
     await page.getByText("The recipient must confirm control", { exact: false }).waitFor();
-    await page.getByText("Handover is resumable, not fleet-wide atomic", { exact: false }).waitFor();
+    await page.getByText("finished steps cannot be undone", { exact: false }).waitFor();
     await page.getByText("verify the recipient’s authority", { exact: false }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Transfer owner capability" }).count(), 0);
     assert.equal(await page.getByRole("textbox", { name: "New owner address" }).count(), 0);
@@ -223,7 +219,6 @@ function audit() {
     await page.getByRole("button", { name: "Refresh account and inventory" }).click();
     await page.getByLabel("Network fee balance 1 SUI", { exact: true }).waitFor();
     await progress.getByText("Funds available", { exact: true }).waitFor();
-    await page.getByText("1 SUI (1,000,000,000 MIST)", { exact: true }).waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Register device" && !b.disabled));
     // The signing account stays visible next to the action; the page refuses a wallet account on another network.
     const signer = await page.getByText("You will sign as", { exact: false }).innerText();
@@ -279,7 +274,7 @@ function audit() {
     await page.getByRole("button", { name: "Refresh account and inventory" }).click();
     await page.getByRole("status").filter({ hasText: "was registered but is not listed yet" }).waitFor({ state: "detached" });
     await page.getByRole("alert").filter({ hasText: "already registered with this address" }).waitFor({ state: "detached" });
-    const confirmation = page.getByText("Confirmation details", { exact: true });
+    const confirmation = page.getByText("Details for support", { exact: true });
     await confirmation.click();
     await page.getByText("Confirmed transaction " + "1".repeat(32) + ".", { exact: false }).waitFor();
     await confirmation.click();

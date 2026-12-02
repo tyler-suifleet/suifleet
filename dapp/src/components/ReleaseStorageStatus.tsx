@@ -34,7 +34,7 @@ export function ReleaseStorageStatus({ blobId, blobObjectId: _hint }: { blobId: 
     queryFn: async () => (await (await releaseWalrus(client)).storageCost(object!.size, epochs)).storageCost });
   async function extend() {
     if (inFlight.current) return;
-    if (!object || !schedule.data || !epochs || quote.data === undefined) { setMessage(!object ? 'Connect the storage owner or select its fleet to extend this blob.' : !epochs ? 'Choose a whole number of days within the storage network limit.' : 'Still loading the storage price; try again in a moment.'); return; }
+    if (!object || !schedule.data || !epochs || quote.data === undefined) { setMessage(!object ? 'To extend storage for this file, connect the account that owns it or select its fleet.' : !epochs ? 'Choose a whole number of days within the storage network limit.' : 'Still loading the storage price; try again in a moment.'); return; }
     inFlight.current = true; setBusy(true); setMessage('');
     try {
       // Refresh authority and expiry before building: stale display data never authorizes payment.
@@ -51,13 +51,12 @@ export function ReleaseStorageStatus({ blobId, blobObjectId: _hint }: { blobId: 
     } catch (e) { setMessage(String(e)); } finally { inFlight.current = false; setBusy(false); }
   }
   return <div className="text-xs space-y-1 break-words">
-    <p>Storage term: {remaining ?? (owned.isLoading || schedule.isLoading ? 'checking…' : 'unknown')}. Calendar expiry is not verified.</p>
-    {end !== undefined && schedule.data && <details><summary>Storage period details</summary><p>Current network period: {schedule.data.epoch}. Stored through period: {end}. Network timing can change.</p></details>}
+    <p>Storage time left: {remaining ?? (owned.isLoading || schedule.isLoading ? 'checking…' : 'unknown')} (estimate).</p>
     {warning && <p className="text-amber-700" role="status">{warning}</p>}
     {(owned.error || schedule.error) && <p>Storage details unavailable: {String(owned.error ?? schedule.error)}</p>}
-    {object?.retained && <p role="status">Scheduled retention is attached. Manage its renewal target on the Device and storage budgets page; direct extension is disabled to preserve prepaid storage.</p>}
-    {object && !object.retained && <div><label>Extend storage by days <input className="border w-20 p-1" type="number" min="1" value={days} disabled={busy} onChange={e => setDays(Number(e.target.value))} /></label><p>{quote.data !== undefined ? `Estimated ${formatToken(quote.data)} WAL from ${object.fleet ? 'fleet funds' : 'your wallet'}, plus SUI gas` : 'Loading extension price…'}{schedule.data && end !== undefined && epochs > 0 ? ` · after extension: ${storageRemaining(end + epochs, schedule.data)}` : ''}</p><button className="rounded border px-2 py-1" disabled={busy || !epochs || quote.data === undefined || !active} onClick={extend}>{busy ? 'Extending…' : 'Extend storage'}</button></div>}
-    {!object && !owned.isLoading && <p>Connect the storage owner or select its fleet to extend this blob.</p>}
+    {object?.retained && <p role="status">This file renews automatically from prepaid storage. Manage it on the Device and storage budgets page.</p>}
+    {object && !object.retained && <div><label>Extend storage by days <input className="border w-20 p-1" type="number" min="1" value={days} disabled={busy} onChange={e => setDays(Number(e.target.value))} /></label><p>{quote.data !== undefined ? `Estimated ${formatToken(quote.data)} WAL from ${object.fleet ? 'fleet funds' : 'your wallet'}, plus a small network fee` : 'Loading extension price…'}{schedule.data && end !== undefined && epochs > 0 ? ` · after extension: ${storageRemaining(end + epochs, schedule.data)}` : ''}</p><button className="rounded border px-2 py-1" disabled={busy || !epochs || quote.data === undefined || !active} onClick={extend}>{busy ? 'Extending…' : 'Extend storage'}</button></div>}
+    {!object && !owned.isLoading && <p>To extend storage for this file, connect the account that owns it or select its fleet.</p>}
     {message && <p role="status">{message}</p>}
   </div>;
 }

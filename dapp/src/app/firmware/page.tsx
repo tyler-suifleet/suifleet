@@ -233,11 +233,11 @@ export default function FirmwarePage() {
             </svg>
           </div>
           <p className="font-semibold text-gray-800">Deployment created</p>
-          <details className="text-xs text-gray-500"><summary>Confirmation details</summary><p className="break-all font-mono">{txDigest}</p></details>
+          <details className="text-xs text-gray-500"><summary>Details for support</summary><p className="break-all font-mono">{txDigest}</p></details>
           <div className="text-left space-y-2">
             {artifact && <p className="text-xs text-gray-600">{artifact.confidential ? "Private: software and installation instructions were encrypted before upload." : "Public: anyone can download this software and its installation instructions."}</p>}
-            {artifact && <StorageSummary label="Artifact storage" storage={artifact.storage} />}
-            {recipeStorage && <StorageSummary label="Recipe storage" storage={recipeStorage} />}
+            {artifact && <StorageSummary label="Software file storage" storage={artifact.storage} />}
+            {recipeStorage && <StorageSummary label="Install instructions storage" storage={recipeStorage} />}
           </div>
           <div className="flex gap-3 justify-center pt-2">
             <Link href="/deployments" className="text-sm text-[#4DA2FF] hover:underline">View deployments</Link>
@@ -277,10 +277,10 @@ export default function FirmwarePage() {
         <p className="text-sm text-gray-600">Integrators can use the optional direct-file workflow below for a one-off deployment without a library entry.</p>
       </section>}
       {catalogError && <p role="alert">{catalogError}</p>}
-      {catalogVersion && <section aria-label="Published version review" className="rounded border bg-white p-4 space-y-2"><p>{catalogVersion.name} {catalogVersion.version} · immutable catalog version. Each device selects its own platform.</p><ol className="text-sm">{catalogVersion.manifests.map((m, i) => <li key={i}>{i + 1}. {m.os}/{m.arch}<ReleaseRecipeStorage recipeBlobId={m.recipeBlobId} recipeSha256={m.recipeSha256} /></li>)}</ol><p className="text-sm text-gray-500">Review targets below before submitting. Deployment requests delivery; installed and running state require device reports.</p><Link href="/components" className="text-sm text-blue-600">Back to software library</Link></section>}
+      {catalogVersion && <section aria-label="Published version review" className="rounded border bg-white p-4 space-y-2"><p>{catalogVersion.name} {catalogVersion.version} · published version. Each device gets the build for its platform.</p><ol className="text-sm">{catalogVersion.manifests.map((m, i) => <li key={i}>{i + 1}. {m.os}/{m.arch}<ReleaseRecipeStorage recipeBlobId={m.recipeBlobId} recipeSha256={m.recipeSha256} /></li>)}</ol><p className="text-sm text-gray-500">Choose devices below, then review. Devices show the update as installed only after they report back.</p><Link href="/components" className="text-sm text-blue-600">Back to software library</Link></section>}
       <details open={catalogVersion ? true : undefined} key={catalogVersion?.objectId ?? "direct"}>
       <summary className={catalogVersion ? "hidden" : "cursor-pointer rounded border p-4 font-semibold"}>Advanced: deploy a file directly</summary>
-      {!catalogVersion && <p className="my-3 text-sm">This workflow uploads a file and installation instructions for one deployment. It does not publish a reusable library version. Installer commands require explicit device configuration.</p>}
+      {!catalogVersion && <p className="my-3 text-sm">Upload a file for a one-time update. It is not saved to your library. Install commands run only on devices set up to allow them.</p>}
       {/* Step indicators */}
       <div className="flex items-center gap-2 text-sm">
         {steps.map((s, i) => (
@@ -299,7 +299,7 @@ export default function FirmwarePage() {
 
       {!catalogVersion && <>
       {/* Step 1 — Artifact */}
-      <Card disabled={step !== "artifact" || uploading} title="1. Component details & artifact">
+      <Card disabled={step !== "artifact" || uploading} title="1. Software details and file">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Component name" value={componentName} onChange={setComponentName} placeholder="my-app" disabled={step !== "artifact" || uploading} />
           <Field label="Version" value={version} onChange={setVersion} placeholder="1.0.0" disabled={step !== "artifact" || uploading} />
@@ -333,17 +333,11 @@ export default function FirmwarePage() {
           )}
         </div>
         {selectedFile && step === "artifact" && <div className="text-sm"><p>Selected: {selectedFile.name}</p><button className="rounded border px-3 py-2" disabled={uploading || period.loading || !!period.error || period.price === undefined} onClick={() => handleFile(selectedFile)}>Upload selected artifact</button></div>}
-        {artifact && (
-          <details className="bg-gray-50 border border-gray-200 rounded p-3 text-xs font-mono space-y-1"><summary>Uploaded file technical details</summary>
-            <p><span className="text-gray-400">Artifact blob:</span> <span className="text-gray-700">{artifact.blobId}</span></p>
-            <p><span className="text-gray-400">SHA-256:     </span> <span className="text-gray-700">{artifact.sha256}</span></p>
-          </details>
-        )}
-        {artifact && <StorageSummary label="Artifact storage" storage={artifact.storage} />}
+        {artifact && <StorageSummary label="Software file storage" storage={artifact.storage} />}
       </Card>
 
       {/* Step 2 — Recipe */}
-      <Card disabled={step !== "recipe"} title="2. Lifecycle recipe">
+      <Card disabled={step !== "recipe"} title="2. Install and run commands">
         <Field label="Description" value={description} onChange={setDescription} placeholder="Optional" disabled={step !== "recipe"} />
         <div className="space-y-3 mt-1">
           <CmdField
@@ -396,7 +390,7 @@ export default function FirmwarePage() {
             </>
           )}
         </div>
-        <details><summary>Advanced: configuration JSON and validation</summary><ConfigurationFields value={configuration} onChange={setConfiguration} disabled={step !== "recipe"} /></details>
+        <details><summary>Advanced: configuration settings</summary><ConfigurationFields value={configuration} onChange={setConfiguration} disabled={step !== "recipe"} /></details>
         {step === "recipe" && (
           <button
             onClick={() => {
@@ -554,14 +548,10 @@ function StorageSummary({ label, storage }: { label: string; storage: StorageInf
     <div className="border border-gray-200 rounded p-3 text-xs space-y-1">
       <p className="font-medium text-gray-600">{label}</p>
       <ReleaseStorageStatus blobId={storage.blobId} blobObjectId={storage.blobObjectId} />
-      <p className="text-gray-600">Storage has a limited lifetime. The storage owner must renew it before expiry so devices can continue downloading.</p>
-      <details><summary>Storage expiry and renewal details</summary>
-      <p className="text-gray-500">
-        Stored until Walrus epoch {storage.endEpoch ?? "unknown"} · renewable by{" "}
-        {storage.owner === "you" ? "your wallet" : storage.owner === "fleet" ? "your storage budget" : storage.owner === "publisher" ? "the publisher only" : "another owner"}
-        {storage.costFrost !== undefined && <> · cost {storage.costFrost.toString()} FROST</>}
+      <p className="text-gray-600">
+        Stored files expire. Renew before then so devices can keep downloading. Renewed by{" "}
+        {storage.owner === "you" ? "your wallet" : storage.owner === "fleet" ? "your storage budget" : storage.owner === "publisher" ? "the publisher only" : "another owner"}.
       </p>
-      </details>
       {warnings.map((warning) => (
         <p key={warning} className="text-amber-700 bg-amber-50 rounded px-2 py-1">{warning}</p>
       ))}

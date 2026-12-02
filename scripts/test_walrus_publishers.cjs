@@ -165,7 +165,7 @@ const response = () => Response.json({ alreadyCertified: { blobId: 'stored' } })
   const { PublisherFailure } = loader({ '@/lib/walrus': configured })('components/PublisherFailure.tsx');
   const html = renderToStaticMarkup(require('../dapp/node_modules/react').createElement(PublisherFailure, { error: new configured.PublisherError('https://failed.invalid', '<raw failure>') }));
   assert.match(html, /add another publisher/);
-  assert.match(html, /<details><summary>Technical details<\/summary><pre[^>]*>&lt;raw failure&gt;<\/pre><\/details>/);
+  assert.match(html, /<details><summary>Details for support<\/summary><pre[^>]*>&lt;raw failure&gt;<\/pre><\/details>/);
   const React = require('../dapp/node_modules/react');
   const { FleetStorageChoice, fleetStorageSelected } = loader()('components/FleetStorageChoice.tsx');
   assert.equal(fleetStorageSelected(undefined, { configured: true }), true);

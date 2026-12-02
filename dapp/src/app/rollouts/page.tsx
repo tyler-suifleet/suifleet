@@ -1,5 +1,6 @@
 "use client";
 import { DecisionAudit } from "@/components/DecisionAudit";
+import { shortAddress } from "@/lib/onboarding";
 
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useFleetDataConfig } from "@/hooks/useFleetDataConfig";
@@ -72,7 +73,7 @@ export default function RolloutsPage() {
   return <div className="max-w-4xl space-y-4">
     <PageHeader title="Staged rollouts" subtitle="Send updates to a small group first, then expand once device health checks pass" />
     <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 text-sm text-slate-600"><h2 className="text-slate-900">How staged rollouts work</h2><p>Divide devices into batches (called cohorts). Advance starts the first batch. After those devices report their update results and health, advance again to check whether the next batch may start. Progress is saved if you close the browser; return here to approve each next step.</p>
-    <p>Devices already allowed to start still occupy their rollout slots if they go offline. Pausing or aborting stops new starts; an update already allowed to start may finish. Each device sends a separate health report after its update result, so rollout checks do not wait for the normal daily report.</p></section>
+    <p>Pausing or aborting stops new devices from starting. Updates that already started may still finish.</p></section>
     {!account && <p>Connect your wallet to create or control rollouts. You can still view available rollout records.</p>}
     {error && <p role="alert">{error}</p>}{readError && <p role="alert">{readError.message}</p>}
     {message && <p role="status" className="break-all">{message} {created && <a className="underline" href="#rollout-panel" onClick={()=>{setSelected(created);setCandidates("");}}>Open created rollout panel</a>}</p>}
@@ -83,8 +84,8 @@ export default function RolloutsPage() {
     {rollout && <div id="rollout-panel" className="space-y-3 border p-4">
       <p role="status">{["Active", "Paused", "Aborted permanently", "Complete"][rollout.state]} · cohort {Number(rollout.cohort) + 1} · decision {rollout.revision}</p>
       <RolloutDetail id={selected} rollout={rollout} names={names} />
-      <fieldset disabled={pending}><legend>Select waiting devices to admit in the current cohort</legend>{rollout.members.filter((_,i)=>rollout.cohorts[i]===rollout.cohort && rollout.admitted_at[i]==="0" && !rollout.skipped[i]).map(id=><label className="block" key={id}><input type="checkbox" checked={candidates.split(' ').includes(id)} onChange={e=>setCandidates(e.target.checked ? [...candidates.split(' ').filter(Boolean),id].join(' ') : candidates.split(' ').filter(v=>v!==id).join(' '))}/>{names.get(normalizeSuiAddress(id)) ?? 'Unavailable device'}<details><summary>Object ID</summary>{id}</details></label>)}</fieldset>
-      <p>Choose reachable members to admit. Leave blank to evaluate health without new grants. Omitted offline members remain eligible for audited skips; admitted members retain capacity until they report.</p>
+      <fieldset disabled={pending}><legend>Select waiting devices to admit in the current cohort</legend>{rollout.members.filter((_,i)=>rollout.cohorts[i]===rollout.cohort && rollout.admitted_at[i]==="0" && !rollout.skipped[i]).map(id=><label className="block" key={id}><input type="checkbox" checked={candidates.split(' ').includes(id)} onChange={e=>setCandidates(e.target.checked ? [...candidates.split(' ').filter(Boolean),id].join(' ') : candidates.split(' ').filter(v=>v!==id).join(' '))}/>{names.get(normalizeSuiAddress(id)) ?? `Unnamed device ${shortAddress(id)}`}</label>)}</fieldset>
+      <p>Choose online devices to start now, or leave all unchecked to only check health. Offline devices you leave out can be skipped below.</p>
       <button disabled={pending || !account || rollout.state !== 0} onClick={() => void submit(() => buildAdvanceRolloutTx(client, selected, account!.address, candidates.split(/[\s,]+/).filter(Boolean), fleet ? { fleet, config: dataConfig } : undefined))}>Check device health and continue</button>
       <label className="block">Audit reason<input className="border ml-2" value={reason} onChange={e => setReason(e.target.value)} /></label>
       <label className="block">Skip never-admitted offline IDs (optional)<input className="border ml-2" value={skip} onChange={e => setSkip(e.target.value)} /></label>
@@ -137,8 +138,8 @@ function RolloutDetail({ id, rollout, names }: { id: string; rollout: Rollout; n
     <p>Outcomes: {p.samples} settled, {p.failures} failed{p.samples ? ` (${bpsLabel(BigInt(p.failures) * BigInt(10000) / BigInt(p.samples))})` : ""}{p.thresholdReached ? "; failure threshold reached" : ""}.{p.bake ? ` Baking cohort ${p.currentCohort + 1}: ${p.bake.remainingMs.toString()}ms remaining.` : ""}</p>
     <table className="text-sm text-left" data-testid="rollout-stages"><thead><tr><th className="pr-3">Cohort</th><th className="pr-3">Stage</th><th className="pr-3">Members</th><th className="pr-3">Granted</th><th className="pr-3">In flight</th><th className="pr-3">Applied</th><th className="pr-3">Failed</th><th className="pr-3">Skipped</th><th>Waiting</th></tr></thead>
       <tbody>{p.stages.map(s => <tr key={s.cohort}><td>{s.cohort + 1}</td><td>{STAGE[s.status]}</td><td>{s.members}</td><td>{s.granted}</td><td>{s.inflight}</td><td>{s.applied}</td><td>{s.failed}</td><td>{s.skipped}</td><td>{s.waiting}</td></tr>)}</tbody></table>
-    <details><summary>Members</summary><ul>{p.members.map(m => <li className="font-mono text-xs" key={m.device}>Cohort {m.cohort + 1} · {names.get(m.device) ?? "Unavailable device"}<details><summary>Object ID</summary>{m.device}</details> · {{ waiting: "Waiting", granted: "Granted; awaiting receipt", applied: "Applied", failed: "Failed", skipped: "Skipped" }[m.status]}{m.grantedAtMs !== null ? ` · granted ${utc(m.grantedAtMs)}` : ""}</li>)}</ul></details>
-    <details><summary>Decision audit</summary>
+    <details><summary>Members</summary><ul>{p.members.map(m => <li className="font-mono text-xs" key={m.device}>Cohort {m.cohort + 1} · {names.get(m.device) ?? `Unnamed device ${shortAddress(m.device)}`} · {{ waiting: "Waiting", granted: "Started; waiting for result", applied: "Applied", failed: "Failed", skipped: "Skipped" }[m.status]}{m.grantedAtMs !== null ? ` · granted ${utc(m.grantedAtMs)}` : ""}</li>)}</ul></details>
+    <details><summary>Decision log</summary>
       {error ? <p role="status">Decision history unavailable: {error.message}</p> : !history ? <p>Loading…</p> : <DecisionAudit history={history} revision={revision!} names={names} />}
 
     </details>

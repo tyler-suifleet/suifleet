@@ -11,7 +11,7 @@ import { normalizeSuiAddress } from "@mysten/sui/utils";
 import { BudgetEnrollment } from "./BudgetEnrollment";
 import { NETWORK } from "@/lib/constants";
 import { verifyDeployment } from "@/lib/deployment-manifest";
-import { displaySui, formatSui, onboardingConfig, onboardingProgress, registrationInput, shortAddress, type OnboardingStep, type StepState } from "@/lib/onboarding";
+import { displaySui, onboardingConfig, onboardingProgress, registrationInput, shortAddress, type OnboardingStep, type StepState } from "@/lib/onboarding";
 import { budgetSupported, buildRegisterAndEnrollTx, defaultReserve, canFundEnrollment, enrollmentError } from "@/lib/fleet-budget";
 import { formatToken, type Estimate } from "@/lib/network-costs";
 import { CardFunding, DepositForm, EstimatePanel, useFleetBudget } from "@/components/FleetBudget";
@@ -132,13 +132,9 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           <li>Keep your sign-in account and its recovery methods current. SuiFleet cannot reset ownership.</li>
           <li>Never share a seed phrase, login token or device key.</li>
           <li>Disconnect on shared computers.</li>
+          {config.enabled && <li>If you sign in with Google, losing that Google account can mean losing your fleet and funds.</li>}
         </ul>
       </div>
-      <Disclosure summary="About account custody and sessions">
-        <p>When Google sign-in is configured, a Google zkLogin address is controlled by your Google account and Enoki’s app-specific salt service. Losing that account can mean losing your fleet and funds. Enoki availability is also required to sign in and generate proofs.</p>
-        <p>Your sign-in session expires periodically. Sign in again when prompted.</p>
-        <p>For a business fleet, use stronger custody such as a hardware-backed extension wallet or multisig before making large deposits. Move ownership with the recipient-confirmed fleet handover (under Advanced below) while you still have account access.</p>
-      </Disclosure>
     </StepCard>
 
     <nav aria-label="Onboarding progress">
@@ -185,9 +181,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           }} className={SECONDARY}>Refresh account and inventory</button>
           {state.isFetching && !state.isPending && <span className="text-gray-600">Refreshing…</span>}
         </div>
-        <Disclosure summary="How to fund this address">
-          <p>Send SUI to your address from another wallet or an exchange. Check the address before sending.</p>
-        </Disclosure>
+        <p className="text-gray-700">To add funds, send SUI to your address from another wallet or an exchange. Check the address before sending: <span className="break-all font-mono">{account.address}</span></p>
         {firstFleet && <div className="rounded-md border border-blue-200 bg-blue-50 p-4"><h3 className="font-semibold">Create your first fleet</h3><p>After funding account fees, use Create default fleet above and review its preview. A new customer has zero device capacity: check Device capacity before registration. If checkout is not configured, ask the operator how capacity can be enabled; an account or device operating budget deposit cannot buy capacity.</p><p>Then choose reporting funds and spending limits on Device and storage budgets. Device reporting uses separate funds; creating a fleet does not fund it. Registration stays unavailable until fleet access and capacity are verified.</p></div>}
         {(!selection.supported || !!fleet) && budgetSupported() && <div className="space-y-3 rounded-md border border-gray-200 p-4">
           <h3 className="font-semibold">Fund the device operating budget</h3>
@@ -198,12 +192,6 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           <DepositForm suggestedMist={estimate?.suiDepositMist} />
           <p className="text-gray-700">Manage the balance, per-device usage and limits on the <Link className={LINK} href="/budget">Device and storage budgets page</Link>.</p>
         </div>}
-        <Disclosure summary="Technical details">
-          <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
-                        <dt className="text-gray-600">Address</dt><dd className="break-all font-mono">{account.address}</dd>
-            {state.isSuccess && <><dt className="text-gray-600">Exact balance</dt><dd>{formatSui(state.data)} ({BigInt(state.data).toLocaleString("en-US")} MIST)</dd></>}
-          </dl>
-        </Disclosure>
       </>}
     </StepCard>
 
@@ -259,7 +247,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           </div>
         </form>
         <div aria-live="polite">{phase && <p className="text-blue-900">{PHASE[phase]}</p>}</div>
-        {message?.address === account.address && <div className="rounded-md border border-green-300 bg-green-50 px-4 py-3 text-green-950"><p role="status">Device registered. It is not online until its client starts and sends a report.</p><details><summary>Confirmation details</summary><p className="break-all">{message.text}</p></details></div>}
+        {message?.address === account.address && <div className="rounded-md border border-green-300 bg-green-50 px-4 py-3 text-green-950"><p role="status">Device registered. It is not online until its client starts and sends a report.</p><details><summary>Details for support</summary><p className="break-all">{message.text}</p></details></div>}
         {error?.address === account.address && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-red-950">{error.text}</p>}
       </>}
     </StepCard>
@@ -274,9 +262,8 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
     {account && <details className="group rounded-lg border border-gray-200 bg-white">
       <summary className={`cursor-pointer select-none rounded-lg px-5 py-4 font-semibold ${FOCUS}`}>Advanced: move fleet ownership</summary>
       <div className="space-y-3 border-t border-gray-200 px-5 py-4 text-gray-800">
-        <p>While this account can still sign, use recipient-confirmed fleet handover to move to an extension wallet or multisig. The recipient must confirm control before you execute any transfer; verify its signing and recovery procedure first.</p>
-        <p>Inventory device owner capabilities, group administration and retained native deployment records together. Pause rollouts and admission before starting. Handover is resumable, not fleet-wide atomic: incomplete transfers can stop existing deployments from applying. Cancellation or expiry does not undo completed steps.</p>
-        <p>Catalog-bound deployments need replacement; credentials, provider access and funds need separate cutover. Follow the handover inventory and verify the recipient’s authority before retiring this account.</p>
+        <p>Use fleet handover to move this fleet to another wallet while this account still works. Pause rollouts first. The recipient must confirm control before anything moves.</p>
+        <p>If a handover stops partway, some updates may stop applying, and finished steps cannot be undone. Funds and other accounts move separately. Verify the recipient’s authority before you stop using this account.</p>
         <Link className={LINK} href="/handover">Open fleet handover</Link>
       </div>
     </details>}

@@ -12,6 +12,7 @@ export const useCurrentAccount=()=>({address:'0xa'});
 const client=new Proxy({}, {get:(_target,key)=>{throw Error(`Unexpected chain access in history fixture: ${String(key)}`);}});
 export const useCurrentClient=()=>client;
 export const useCurrentNetwork=()=> 'localnet';
+export const useDAppKit=()=>({});
 export const useDevices=()=>query(devices);
 export const useGroups=()=>query(groups);
 export const useDeployments=()=>query(updates);

@@ -178,8 +178,8 @@ const routes = require('node:fs').readdirSync(path.join(root, 'dapp/src/app'), {
       assert.equal(await disclosure.getAttribute('open'),null);
       assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),false);
       const summary=disclosure.locator('summary').first(); await summary.focus(); await page.keyboard.press('Enter');
-      assert.equal(await page.getByText('An empty list does not confirm', {exact:false}).isVisible(),true);
-      const technical=page.getByText('Technical details for your administrator',{exact:true});
+      assert.equal(await page.getByText('An empty list does not mean', {exact:false}).isVisible(),true);
+      const technical=page.getByText('Details for support',{exact:true});
       await technical.focus(); await page.keyboard.press('Enter');
       assert.equal(await page.getByText('History unavailable before checkpoint 123;', {exact:false}).isVisible(),true);
       assert.equal(await page.locator('footer [role="alert"]').count(),0);

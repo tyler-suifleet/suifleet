@@ -147,7 +147,7 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     await waitText(page, "Aborted permanently: failure threshold reached; permanently aborted");
     const stages = await page.getByTestId("rollout-stages").locator("tbody tr").allTextContents();
     assert.deepEqual(stages, ["1Current2201100", "2Pending2000002"]);
-    await page.getByText("Decision audit").click();
+    await page.getByText("Decision log").click();
     const detail = await text(page, "rollout-detail");
     for (const expected of ["#3", "#2", "#1", "2 devices admitted", "2 settled, 1 failed (50%); failure threshold reached"]) assert.ok(detail.includes(expected), `detail lacks ${expected}: ${detail}`);
     await page.close();
@@ -156,7 +156,7 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     // token, 120-second telemetry snapshot or periodic fleet-data read exists.
     page = await open("/rollouts#onchain");
     await page.getByRole("button", { name: "app 2.0.0" }).click();
-    await page.getByRole("group", { name: "Select waiting devices to admit in the current cohort" }).locator("label").filter({ hasText: members[2] }).getByRole("checkbox").check();
+    await page.getByRole("group", { name: "Select waiting devices to admit in the current cohort" }).locator("label").filter({ hasText: `…${members[2].slice(-4)}` }).getByRole("checkbox").check();
     await page.getByRole("button", { name: "Check device health and continue" }).click();
     await waitText(page, "Fixture wallet stopped before signing");
     const submitted = await page.evaluate(() => window.rolloutTransaction);

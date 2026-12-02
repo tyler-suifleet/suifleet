@@ -36,7 +36,7 @@ const {build} = appRequire('esbuild'), {chromium} = appRequire('playwright');
  assert.equal(await page.getByRole('button',{name:'Confirm creation in wallet',exact:true}).count(),0);
  await page.reload();
  await page.getByText('Create a gradual rollout',{exact:true}).click();
- await page.getByText('Advanced: direct upload recipe or manual entry',{exact:true}).click();
+ await page.getByText('Advanced: enter software details manually',{exact:true}).click();
  for (const [label,value] of [['component','manual'],['version','1.0.0'],['recipe','direct-recipe'],['artifactSha256','invalid'],['recipeSha256','b'.repeat(64)]]) await page.getByLabel(label,{exact:true}).fill(value);
  await page.getByRole('button',{name:'Add group Pilot group (1)',exact:true}).click();
  await page.getByRole('button',{name:'Review rollout',exact:true}).click();

@@ -216,7 +216,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     assert.equal(await publish.count(), 0, "confirmed version cannot be resubmitted");
     await page.getByRole("button", { name: "Back to library" }).click();
     await page.getByRole("heading", { name: componentName, exact: true }).waitFor();
-    await page.getByText("Public · unencrypted recipe").first().waitFor();
+    await page.getByText("Public · not encrypted").first().waitFor();
     await page.getByLabel("Search components and versions").fill("no-match");
     await page.getByRole("status").filter({ hasText: "No versions match" }).waitFor();
     await page.getByLabel("Search components and versions").fill("macos");
@@ -258,7 +258,7 @@ const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright")
     await page.getByRole("button", { name: "Back to library" }).click();
     await page.getByRole("link", { name: "Deploy this version" }).click();
     await page.waitForURL("**/firmware?componentVersion=0x111");
-    await page.getByText(`${componentName} ${componentVersion} · immutable catalog version. Each device selects its own platform.`, { exact: true }).waitFor();
+    await page.getByText(`${componentName} ${componentVersion} · published version. Each device gets the build for its platform.`, { exact: true }).waitFor();
     await page.getByRole("checkbox", { name: /Acceptance device/ }).waitFor();
     assert.equal(await page.getByText("Drop any file here", { exact: true }).count(), 0);
     assert.equal(await page.getByRole("region", { name: "Published version review" }).isVisible(), true);
