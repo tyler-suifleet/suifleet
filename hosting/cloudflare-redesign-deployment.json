@@ -166,6 +166,27 @@
     "https://app.suifleet.io/components/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "app",
+   "change": "Device reporting settings download includes [logs], [fleet_data.archives] and [seal], so devices collect logs and answer diagnostics requests",
+   "source_revision": "b9997669f04ab9f2aa2b3f2b5fd670b1e16befc5",
+   "release_sha256": {
+    "app": "54d22772b1ce7ec4fbf6c17ee9ccda6c4621fa1317db3a6560d5ad9a199baffb"
+   },
+   "deployments": {
+    "app": "https://e2b59935.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/devices/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
