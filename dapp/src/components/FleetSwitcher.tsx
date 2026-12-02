@@ -14,18 +14,24 @@ function FleetCreation() {
   const inFlight = useRef(false);
   const [uncertain, setUncertain] = useState(false);
   const knownCount = useRef(selection.fleets.length);
+  // Fleet IDs that existed before a creation; the new one is selected once the list confirms it.
+  const beforeCreate = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (selection.fleets.length > knownCount.current) setUncertain(false);
     knownCount.current = selection.fleets.length;
-  }, [selection.fleets.length]);
+    const known = beforeCreate.current;
+    const created = known && selection.fleets.find(f => !known.has(f.id));
+    if (created) { beforeCreate.current = null; selection.select(created.id); }
+  }, [selection.fleets.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!selection.supported || !account) return null;
   async function create() {
     if (inFlight.current || uncertain) return;
     inFlight.current = true;
     try {
       setError("");
+      beforeCreate.current = new Set(selection.fleets.map(f => f.id));
       const transaction = selection.fleet ? buildCreateFleetTx(selection.fleet.customerId, name) : buildCreateCustomerTx("My customer");
-      await mutation.mutateAsync({ transaction, onProgress: phase => { if (phase === "wallet") setUncertain(true); }, onSubmitted: () => setUncertain(true), onDefiniteFailure: () => setUncertain(false) }); setUncertain(true); selection.refresh(); setCreating(false); setName("");
+      await mutation.mutateAsync({ transaction, onProgress: phase => { if (phase === "wallet") setUncertain(true); }, onSubmitted: () => setUncertain(true), onDefiniteFailure: () => { setUncertain(false); beforeCreate.current = null; } }); setUncertain(true); selection.refresh(); setCreating(false); setName("");
     } catch (e) { setError((e instanceof Error ? e.message : "Fleet creation failed") + ". If you cancelled or rejected approval, no fleet was created. Check the required network and account SUI balance. If submission may have reached the network, check account transaction history and refresh fleets before trying again."); } finally { inFlight.current = false; }
   }
   return <section aria-label="Fleet selection" className="mb-4 rounded border p-3 bg-white text-sm">
