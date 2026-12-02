@@ -317,6 +317,33 @@
     "https://app.suifleet.io/console-release.json"
    ],
    "summary": "Console reorganized into eight pages (Updates, Devices redesign, Billing funds, redirects), slider funding planner, plain-language status, device log files on Data"
+  },
+  {
+   "date": "2026-12-01",
+   "scope": "console-website-and-docs",
+   "summary": "Console page names cleanup; suifleet.io pages fit one screen; guide and customer docs follow the eight-page console",
+   "source_revision": "fb4687aefb64fd11c32c99c9b3ef41a5362c82e1",
+   "release_sha256": {
+    "app": "0b705e5db73c19da60a3eb430821095848a3deb44f970f1e4454390751fed294",
+    "website": "c7ed837a52f8cd4ffdb8f043c377bf2ca115ea704388d250cf74ce15067cb71b",
+    "docs": "8ae18156e203ec2d30cd451f28671f6553afc5133f8da5a80fa9803c0009bdc1"
+   },
+   "deployments": {
+    "app": "https://732dad9a.suifleet-console.pages.dev",
+    "website": "https://af12ecdf.suifleet-marketing.pages.dev",
+    "docs": "https://80b13cdd.suifleet-docs.pages.dev"
+   },
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/billing/",
+    "https://suifleet.io/",
+    "https://suifleet.io/pricing/",
+    "https://suifleet.io/security/",
+    "https://suifleet.io/contact/",
+    "https://docs.suifleet.io/",
+    "https://docs.suifleet.io/budget/"
+   ]
   }
  ]
 }
