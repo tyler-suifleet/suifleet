@@ -2,7 +2,7 @@
 import { storageRemaining } from "@/lib/release-storage";
 import { formatStorageQueryError } from "@/lib/storage-errors";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -169,7 +169,7 @@ function useSubmit() {
 }
 
 /** Create the budget with its first deposit (or deposit more into it). */
-export function DepositForm({ suggestedMist }: { suggestedMist?: bigint }) {
+export function DepositForm({ suggestedMist, compact }: { suggestedMist?: bigint; compact?: boolean }) {
   const account = useCurrentAccount();
   const { budget, isLoading, error: readError } = useFleetBudget();
   const { submit, message, error, pending } = useSubmit();
@@ -179,13 +179,26 @@ export function DepositForm({ suggestedMist }: { suggestedMist?: bigint }) {
   if (isLoading) return <p className="text-xs">Loading your device operating budget…</p>;
   if (readError) return <p role="alert" className="text-xs">Budget unavailable: {readError.message}</p>;
   const value = amount || (suggestedMist ? formatToken(suggestedMist) : "");
-  return <form className="space-y-2 text-xs" onSubmit={(event) => {
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     let mist: bigint;
     try { mist = parseToken(value); } catch (cause) { return void submit(() => { throw cause; }); }
     void submit(() => budget ? buildDepositTx(budget.id, budget.capId, mist)
       : buildCreateBudgetTx(mist, DEFAULT_LIMITS, mist / BigInt(5), account.address));
-  }}>
+  };
+  // The same deposit, laid out for the Get Started/Billing funding block: one field, one primary button.
+  if (compact) return <form className="space-y-3 text-sm" onSubmit={onSubmit}>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <label className="block flex-1 font-medium text-slate-700">Amount to add (SUI)
+        <input inputMode="decimal" className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6fd1]" value={value} onChange={(e) => setAmount(e.target.value)} />
+      </label>
+      <button className="inline-flex items-center justify-center rounded-lg bg-[#1f6fd1] px-5 py-2.5 font-semibold text-white shadow-sm hover:bg-[#185bb0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6fd1] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600" disabled={pending}>{pending ? "Adding…" : "Add funds"}</button>
+    </div>
+    {budget && <p className="text-slate-600">Device funds now: {sui(budget.balance)}</p>}
+    {message && <p role="status" className="text-green-800">{message}</p>}
+    {error && <p role="alert" className="text-red-800">{error}</p>}
+  </form>;
+  return <form className="space-y-2 text-xs" onSubmit={onSubmit}>
     <p>{budget ? `Device operating budget balance: ${sui(budget.balance)}.` : "No device operating budget yet. Your first deposit creates one that your account manages."} This budget is separate from your account balance. Devices can use it only within the spending limits you set.</p>
     <label className="block">{budget ? "Deposit (SUI)" : "Initial deposit (SUI)"} <input className="border p-1" value={value} onChange={(e) => setAmount(e.target.value)} /></label>
     <button className="bg-blue-600 text-white rounded px-2 py-1 disabled:opacity-40" disabled={pending}>{budget ? "Deposit" : "Create budget and deposit"}</button>

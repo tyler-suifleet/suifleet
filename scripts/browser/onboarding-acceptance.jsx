@@ -13,14 +13,14 @@ import { selectionKey } from "@/lib/customer-fleets";
 import { FleetSelectionProvider, FleetScope, onboardingRoute } from "@/hooks/useFleetSelection";
 import { FleetSwitcher } from "@/components/FleetSwitcher";
 import { FirstRun } from "@/components/FirstRun";
-import { customer_CustomerBcs, customer_FleetBcs, customer_MembershipBcs } from "@/lib/fleet-protocol";
+import { customer_CustomerBcs, customer_FleetBcs, customer_MembershipBcs, fleet_budget_FleetBudgetBcs } from "@/lib/fleet-protocol";
 import { DeviceBcs } from "@/lib/move-bcs";
 import { useFleetTransaction } from "@/hooks/useFleetTransaction";
 import { manifestClient } from "../fixtures/manifest-client.ts";
 
 const m = ACCEPTANCE_MANIFEST, address = normalizeSuiAddress("0xa"), digest = toBase58(new Uint8Array(32));
 let reject = false, failEffects = false, chain = m.chain_identifier, signCalls = 0, gasBalance = "0", expired = false, epoch = 1n;
-let budgetRace = false;
+let budgetRace = false, budgetReady = false;
 let hold = null, balanceFail = false, inventoryFail = false, registerOnSuccess = null, lagging = false;
 // Executed registrations an indexing-lagged inventory read does not return yet.
 const inventory = [], unindexed = [];
@@ -61,7 +61,7 @@ const client = kit.getClient();
 const responses = manifestClient(m, () => chain);
 client.ledgerService.getServiceInfo = async () => { const result = await responses.ledgerService.getServiceInfo(); result.response.epoch = epoch; return result; };
 client.getBalance = async () => { if (balanceFail) throw new Error("Balance service unavailable"); return { balance: { balance: gasBalance } }; };
-const customerId = normalizeSuiAddress("0xc2"), fleetId = normalizeSuiAddress("0xf0");
+const customerId = normalizeSuiAddress("0xc2"), fleetId = normalizeSuiAddress("0xf0"), budgetId = normalizeSuiAddress("0xb0");
 const customerType = (name) => `${m.type_origins[`customer::${name}`]}::customer::${name}`;
 const queries = new QueryClient();
 let administrator;
@@ -83,9 +83,16 @@ client.getObject = async (request) => {
     active_devices: 1, device_limit: administrator ? 1 : 2, allowance: 0, used: 0, period: 0, charge_type: [],
   }).toBytes() } };
   if (request.objectId === fleetId) return { object: { type: customerType("Fleet"), content: customer_FleetBcs.serialize({
-    id: fleetId, version: 1, customer_id: customerId, name: "Fixture fleet", budget_id: normalizeSuiAddress("0xb0"),
+    id: fleetId, version: 1, customer_id: customerId, name: "Fixture fleet", budget_id: budgetId,
     devices: [], pending_devices: 0, groups: [], deployments: [], policies: { contents: [] }, enrollment_policies: [],
   }).toBytes() } };
+  if (budgetReady && request.objectId === budgetId) {
+    const limits = { float_cap: 10_000_000, period_ms: 86_400_000, period_allowance: 10_000_000, max_draws_per_period: 4, min_draw_interval_ms: 60_000 };
+    return { object: { objectId: budgetId, type: `${m.type_origins["fleet_budget::FleetBudget"]}::fleet_budget::FleetBudget`, content: fleet_budget_FleetBudgetBcs.serialize({
+      id: budgetId, version: 2, registry_id: m.shared_objects.registry.id, owner_cap_id: normalizeSuiAddress("0xb1"), balance: { value: 0 }, paused: false,
+      default_limits: limits, low_balance_threshold: 0, device_count: 0, total_deposited: 0, total_withdrawn: 0, total_paid: 0, total_allocated: 0, total_reclaimed: 0,
+    }).toBytes() } };
+  }
   return responses.getObject(request);
 };
 client.waitForTransaction = (async () => ({ $kind: "Transaction", Transaction: { digest, status: { success: true } } }));
@@ -97,6 +104,7 @@ Object.assign(window, { acceptance: {
   staleFleet: (stale) => { if (stale) localStorage.setItem(selectionKey(address), "0xdead"); else localStorage.removeItem(selectionKey(address)); window.dispatchEvent(new Event("storage")); },
   fund: () => { gasBalance = "1000000000"; }, expire: () => { expired = true; }, advanceEpoch: () => { epoch = 2n; }, reject: () => { reject = true; }, effectsFail: () => { reject = false; failEffects = true; },
   budgetRace: () => { budgetRace = true; },
+  budgetReady: () => { budgetReady = true; return queries.invalidateQueries({ queryKey: ["fleet-budgets"] }); },
   reset: () => { budgetRace = false; reject = false; failEffects = false; chain = m.chain_identifier; expired = false; epoch = 1n; balanceFail = false; inventoryFail = false; },
   hold: () => { let release; const promise = new Promise((resolve) => { release = resolve; }); hold = { promise, release }; },
   release: () => { hold?.release(); hold = null; },

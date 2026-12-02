@@ -63,7 +63,7 @@ export function enrollmentError(cause: unknown): string {
   const message = cause instanceof Error ? cause.message : "Wallet request failed";
   if (/fleet_budget/.test(message) && /MoveAbort|abort/i.test(message) &&
       /(?:abort code[:\s]*11\b|[,)]\s*11\s*\)|\bcode[":\s]+11\b)/i.test(message)) {
-    return "The device operating budget no longer has enough SUI for this device’s starting balance and reserve. Fund the device operating budget, refresh, and try again, or turn off budget enrollment.";
+    return "The device operating budget no longer has enough SUI for this device’s starting balance and reserve. Add funds for your devices, refresh, and try again, or turn off budget enrollment.";
   }
   return message;
 }
