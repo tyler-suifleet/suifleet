@@ -307,6 +307,7 @@ function DevicesTab() {
                       <h2 className="font-semibold">{d.name} — device details</h2>
                       <p className="text-sm">Current groups: {groups.error || !groups.data ? "Membership unavailable" : groups.data.filter(group => group.deviceIds.includes(d.objectId)).map(group => group.name).join(", ") || "No group"}</p>
                       <HealthDetails health={health[d.objectId]} />
+                      <DeviceGasNotice address={d.deviceAddress} />
                       <h3 className="font-semibold">Update history</h3>
                       <DeviceUpdateHistory deviceId={d.objectId} devices={devices} groups={groups.error ? undefined : groups.data}
                         deployments={deployments.data ?? []} loading={deployments.isLoading} error={deployments.error?.message} />
@@ -734,4 +735,15 @@ function ModalButtons({ isPending, label, onCancel }: { isPending: boolean; labe
       <button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancel</button>
     </div>
   );
+}
+
+/** A device pays its own report gas; with too little SUI it silently stops reporting. */
+const LOW_DEVICE_GAS_MIST = BigInt(5_000_000);
+function DeviceGasNotice({ address }: { address: string }) {
+  const client = useCurrentClient();
+  const balance = useQuery({ queryKey: ["device-gas", address], refetchInterval: 60_000,
+    queryFn: async () => BigInt((await client.getBalance({ owner: address })).balance.balance) });
+  if (balance.data === undefined || balance.data >= LOW_DEVICE_GAS_MIST) return null;
+  return <p role="alert" className="text-sm text-amber-800">This device holds {(Number(balance.data) / 1e9).toFixed(4)} SUI, too little to pay for its reports and update results.
+    Open <Link href="/budget/" className="underline">Device and storage budgets</Link> and choose Send float for this device.</p>;
 }
