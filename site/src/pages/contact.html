@@ -1,12 +1,24 @@
-<div class="page">
+<div class="page screen">
+<header class="screen-head">
 <h1>Contact</h1>
-<p class="lead">Tell us what your devices do, and how you update them today. We’ll help you find the right setup.</p>
+<p class="lead">Tell us what your devices do and how you update them today. We’ll help you find the right setup.</p>
+</header>
+<div class="info-grid three">
+<article class="info-card">
 <h2>Sales and quotes</h2>
-<p>Email <a href="mailto:{{contact_email}}">{{contact_email}}</a> with your device count, update frequency, reporting needs and retention requirements. We’ll use these details to discuss the right setup and provide a written quote. For privacy questions, use the same address. Keep credentials, recovery phrases and confidential fleet data out of your message.</p>
-<h2>Public product feedback</h2>
-<p><a href="{{issues_url}}">Open a GitHub issue</a> for a product question, bug or feature request. Issues are public, so leave out customer data, credentials and keys.</p>
-<h2>Report a security problem privately</h2>
-<p>Use <a href="https://github.com/tyler-suifleet/suifleet/security/advisories/new">GitHub's private vulnerability report</a> to send security findings to the maintainers without publishing a public issue. A GitHub account is required. Never include a live key or recovery phrase in a report.</p>
-<h2>Privacy</h2>
-<p>This site uses no cookies or analytics. Guide navigation runs locally in your browser. See the <a href="/privacy/">privacy notice</a>.</p>
+<p>Email your device count, how often you update and how long you keep logs, and we’ll provide a written quote.</p>
+<p><a class="button primary small" href="mailto:{{contact_email}}">{{contact_email}}</a></p>
+</article>
+<article class="info-card">
+<h2>Questions and ideas</h2>
+<p>Ask a product question, report a bug or suggest a feature. Issues are public, so leave out customer data and keys.</p>
+<p><a class="button small" href="{{issues_url}}">Open a GitHub issue ↗</a></p>
+</article>
+<article class="info-card" id="security">
+<h2>Report a security problem</h2>
+<p>Send findings to the maintainers privately. A GitHub account is required. Never include a live key or recovery phrase.</p>
+<p><a class="button small" href="https://github.com/tyler-suifleet/suifleet/security/advisories/new">Report privately ↗</a></p>
+</article>
+</div>
+<p class="screen-foot">Please keep passwords, recovery phrases and confidential fleet data out of every message. This site uses no cookies or analytics; see the <a href="/privacy/">privacy notice</a>.</p>
 </div>

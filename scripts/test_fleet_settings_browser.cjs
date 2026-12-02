@@ -77,7 +77,7 @@ const USD = { sui: { usd: 2.5, last_updated_at: 1792900000 }, "walrus-2": { usd:
       const help = page.locator('details').filter({has:reportingHelp});
       assert.match(await help.innerText(), /Unreported means no verified sample/);
       assert.match(await help.innerText(), /Unavailable means the app could not read or verify/);
-      assert.match(await help.getByRole('link', {name:/Fleet settings/}).getAttribute('href'), /^\/settings\/?#reporting$/);
+      assert.match(await help.getByRole('link', {name:/Settings → Device reporting/}).getAttribute('href'), /^\/settings\/?#reporting$/);
       assert.match(await help.getByRole('link', {name:/Integrator guide/}).getAttribute('href'), /SERVERLESS_FLEET_DATA.md#native-deployment$/);
       await reportingHelp.click();
       const body = () => page.textContent("body");

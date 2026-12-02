@@ -376,7 +376,7 @@ export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint
   const alerts = storage ? storageAlerts(storage, walrusState.data?.epoch) : [];
   return <div className="space-y-3 text-xs">
     {!storage && setupRequired && <div className="space-y-2" role="status">
-      <p>This fleet's storage budget is created when you set up device reporting. Open <a className="underline" href="/settings/">Fleet settings</a> and choose Set up fleet reporting, then fund storage here.</p>
+      <p>This fleet's storage budget is created when you set up device reporting. Open <a className="underline" href="/settings/">Settings</a> and choose Set up fleet reporting, then fund storage here.</p>
     </div>}
     {!storage && !setupRequired && <div className="space-y-2">
       <p>No storage budget yet. Create one to prepay software and device-data uploads. Devices cannot delete paid uploads or shorten their storage period.</p>

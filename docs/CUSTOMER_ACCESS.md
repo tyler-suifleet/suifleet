@@ -4,15 +4,15 @@ Give each operator, device or recipient only the authority they need. Deploying 
 
 ## Prerequisites
 
-- An inventory of device owner capabilities, group administration, deployer roles, access policies, budget ownership and external credentials.
+- An inventory of device owner capabilities, group administration, deployer roles, access policies, control of your device funds and external credentials.
 - Each recipient's account address, confirmed through a trusted channel.
 
 ## Steps
 
 1. Decide which permission you are granting. A scoped deployer role covers only its allowed groups. It does not grant general administration, direct-device deployment or deletion.
-2. For decryption, use [Access policies](CUSTOMER_ACCESS_POLICIES.md). A policy grant lets a recipient request keys. It does not allow publishing, deploying or device operations.
+2. For decryption, use **Software** → [Who can open private releases](CUSTOMER_ACCESS_POLICIES.md). A policy grant lets a recipient request keys. It does not allow publishing, deploying or device operations.
 3. For device identity, use [registration or enrollment](INSTALL_DEVICE_CLIENT.md). Never put an administrator recovery phrase on a device.
-4. To change administrators, follow [Fleet handover](CUSTOMER_HANDOVER.md). Review every kind of authority; transferring one object does not hand over the whole fleet.
+4. To change administrators, follow [Transfer fleet ownership](CUSTOMER_HANDOVER.md) (**Settings** → **Advanced**). Review every kind of authority; transferring one object does not hand over the whole fleet.
 5. After each change, check the transaction result and confirm the recipient's actual permissions.
 
 ## Expected result

@@ -1,22 +1,32 @@
-<div class="page">
+<div class="page screen privacy">
+<header class="screen-head">
 <h1>Privacy</h1>
-<p class="lead">This website sets no cookies and uses no analytics, advertising or tracking pixels. The guide uses a small local script for stage navigation; it does not store your activity or send it anywhere. Pages, styles, images, scripts and videos are served from this site alone.</p>
-
+<p class="lead">No cookies, analytics, advertising or tracking. Every page, image and video comes from this site alone.</p>
+</header>
+<div class="info-grid three">
+<section class="info-card">
 <h2>This website</h2>
 <ul>
-<li>Our static host necessarily receives your IP address and request details to serve a page, and may keep short-lived access logs for security and abuse prevention. We do not combine them with other data or use them for profiling.</li>
-<li>If we ever add analytics, it will be off until you consent, and this notice will say so first.</li>
-<li>If you email us, we use the correspondence to respond and keep relevant business records. Our email provider processes those messages to deliver the service. We do not sell your correspondence.</li>
+<li>Our host receives your IP address and request details to serve pages, and may keep short-lived logs for security. We don’t combine them with other data or profile you.</li>
+<li>The guide’s small script runs only in your browser and stores nothing.</li>
+<li>If we ever add analytics, it will stay off until you agree, and this notice will say so first.</li>
 </ul>
-
-<h2>The console and public networks</h2>
+</section>
+<section class="info-card">
+<h2>The console</h2>
 <ul>
-<li>The console at <a href="{{app_url}}">app.suifleet.io</a> is a static web app. It talks directly from your browser to the Sui network, Walrus storage and, for private releases, Seal key servers. These providers receive the requests needed to serve your data. SuiFleet operates no server that receives your fleet data.</li>
-<li><strong>Management records are public.</strong> Device names, addresses, group membership, deployment targets and reports recorded on Sui can be read by anyone. Current records can be changed or retired, but historical transactions may remain available from network or archive providers. Retiring a device does not erase that history. Do not put personal or confidential data in device or group names.</li>
-<li>Release artifacts and logs are encrypted in the browser or on the device before upload when you choose confidential delivery. Content you publish as public can be read by anyone.</li>
-<li>Wallets, Google sign-in (through Mysten Labs' Enoki service) and network operators are independent services with their own privacy terms.</li>
+<li>The <a href="{{app_url}}">console</a> runs in your browser and talks directly to the Sui network, Walrus storage and, for private releases, Seal key servers. SuiFleet runs no server that receives your fleet data.</li>
+<li><strong>Fleet records are public.</strong> Device names, groups, update targets and reports can be read by anyone, and past records may stay available even after a device is retired. Keep personal data out of names.</li>
+<li>With private delivery, release files and device logs are encrypted before upload; public releases can be read by anyone. Wallets, Google sign-in (through Mysten Labs’ Enoki) and network providers have their own privacy terms.</li>
 </ul>
-
-<h2>Contact</h2>
-<p>Questions about this notice: <a href="mailto:{{contact_email}}">{{contact_email}}</a>. See <a href="/contact/">Contact</a> for sales, product feedback and private security reporting. Keep confidential fleet data and credentials out of your message.</p>
+</section>
+<section class="info-card">
+<h2>Email and contact</h2>
+<ul>
+<li>If you email us, we use it to reply and keep business records. Our email provider processes it to deliver it. We never sell your correspondence.</li>
+<li>Questions about this notice: <a href="mailto:{{contact_email}}">{{contact_email}}</a>.</li>
+<li>See <a href="/contact/">Contact</a> for sales, product feedback and private security reporting.</li>
+</ul>
+</section>
+</div>
 </div>

@@ -31,40 +31,33 @@ class SiteTest(unittest.TestCase):
     def test_guide_console_routes_and_labels_match_navigation(self):
         navigation = (SITE.parent / 'dapp/src/components/ConsoleNavigation.tsx').read_text()
         labels = dict(re.findall(r'href:\s*"([^"]+)"\s*,\s*label:\s*"([^"]+)"', navigation))
-        update_steps = {
-            'publish-version': '/components',
-            'deploy-group': '/updates',
-            'staged-rollout': '/updates',
-        }
-        steps = build.load_json(SITE / 'guide/steps.json')['steps']
-        for step in steps:
-            route = '/' + step['console_route'].strip('/')
+        self.assertIn('/components', labels)
+        self.assertIn('/updates', labels)
+        self.assertNotIn('/firmware', labels)
+        for step in build.load_json(SITE / 'guide/steps.json')['steps']:
+            # Deep links (?add=1, #funds) open a section of the page the menu entry names.
+            route = '/' + re.split(r'[?#]', step['console_route'], maxsplit=1)[0].strip('/')
             with self.subTest(step=step['id']):
                 self.assertIn(route, labels)
                 self.assertEqual(step['console_label'], labels[route])
-        steps_by_id = {step['id']: step for step in steps}
-        for step_id, route in update_steps.items():
-            self.assertEqual(steps_by_id[step_id]['console_route'], f'{route[1:]}/')
 
+    def test_software_links_to_the_update_composer_and_results(self):
+        steps = build.load_json(SITE / 'guide/steps.json')['steps']
+        by_id = {step['id']: step for step in steps}
+        self.assertEqual(by_id['publish-version']['console_route'], 'components/')
         dapp = SITE.parent / 'dapp/src'
         software = (dapp / 'app/components/page.tsx').read_text()
-        self.assertIn('href={`/updates?componentVersion=', software)
-        self.assertIn('>Deploy this version</Link>', software)
+        self.assertRegex(software, r'href=\{`/updates\?componentVersion=[^`]+`\}[^>]*>Deploy this version</Link>')
         updates = (dapp / 'app/updates/page.tsx').read_text()
-        composer = (dapp / 'components/updates/NewUpdate.tsx').read_text()
+        self.assertIn('>New update</button>', updates)
         self.assertIn('<NewUpdate ', updates)
         self.assertIn('<UpdateHistory ', updates)
         self.assertIn('<ActiveRollouts ', updates)
-        for step_id, mode, destination in [
-            ('deploy-group', 'Update all now', 'Update history'),
-            ('staged-rollout', 'Roll out gradually', 'Active rollouts'),
-        ]:
+        for step_id, destination in [('deploy-group', 'Update history'),
+                                     ('staged-rollout', 'Active rollouts')]:
             with self.subTest(step=step_id):
-                actions = ' '.join(steps_by_id[step_id]['actions'])
+                actions = ' '.join(by_id[step_id]['actions'])
                 self.assertIn('New update', actions)
-                self.assertIn('>New update</button>', updates)
-                self.assertIn(mode, actions)
-                self.assertIn(f'"{mode}"', composer)
                 self.assertIn(destination, actions)
 
     def test_batch_enrollment_explains_download_gate_and_historical_footage(self):
@@ -178,12 +171,14 @@ class SiteTest(unittest.TestCase):
         self.assertIn('private access first', by_id['sign-in']['summary'])
         self.assertIn('not encrypted and can be read by anyone', by_id['publish-version']['summary'])
         self.assertNotIn('A catalog version deploys once', ' '.join(by_id['deploy-group']['actions']))
-        deployment_actions = ' '.join(by_id['deploy-group']['actions'])
-        self.assertIn('select only groups', deployment_actions)
-        self.assertIn('Keep these groups on this version', deployment_actions)
+        self.assertIn('Library versions support', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('Keep these groups on this version', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('groups only, when no individual devices are selected', ' '.join(by_id['deploy-group']['actions']))
+        self.assertIn('Applies only when no individual devices are selected.',
+                      (SITE.parent / 'dapp/src/components/updates/NewUpdate.tsx').read_text())
         self.assertIn('must return and approve each next batch', by_id['staged-rollout']['summary'])
         self.assertIn('does not advance on its own', by_id['staged-rollout']['summary'])
-        self.assertIn('Return to check progress and approve later batches', ' '.join(by_id['staged-rollout']['actions']))
+        self.assertIn('closing the browser stops coordination', ' '.join(by_id['staged-rollout']['actions']))
         # Published lesson cards use the same sequence, including the moved policy.
         lessons = build.load_json(SITE / 'guide/lessons.json')['lessons']
         self.assertEqual([l['step'] for l in lessons], ids)

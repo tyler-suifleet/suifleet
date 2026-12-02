@@ -216,43 +216,53 @@ const STEPS = {
     await page.locator("#fleet-switcher").waitFor();
     await page.waitForFunction(() => document.querySelector("#fleet-switcher")?.value, null, { timeout: 60000 });
     await page.getByRole("heading", { name: "Get started with SuiFleet" }).waitFor();
-    await h.caption("Your fleet is selected. Next check device capacity: network funds do not increase your device limit.");
+    await h.caption("Your fleet is selected. Next choose a plan on Billing: device funds do not increase your device limit.");
     await h.pause(2500);
   },
 
   async "capacity-plan"(page, h) {
-    await h.caption("Check Device capacity before funding devices. A subscription provides places for devices; network deposits pay operating fees.");
-    await h.click(h.sidebar("Device capacity"));
-    await page.getByRole("heading", { name: "Device capacity", exact:true }).waitFor();
+    await h.caption("Check your plan on Billing before funding devices. A plan provides places for devices; device funds pay operating fees.");
+    await h.click(h.sidebar("Billing"));
+    await page.getByRole("heading", { name: "Billing", exact: true }).waitFor();
     await h.pause(1500);
-    await h.caption("Choose Plans and billing. This demonstration uses test tokens and a disposable test tariff, not commercial pricing.");
-    await h.click(h.sidebar("Plans and billing"));
-    const select=page.getByLabel("Plan and payment coin");await select.waitFor();
-    await page.waitForFunction(()=>[...document.querySelectorAll('option')].some(o=>!o.disabled&&o.textContent.includes('SUI')&&!o.textContent.includes('verifying')),null,{timeout:60000});
-    const option=select.locator('option').filter({hasText:/SUI/}).first();await select.selectOption(await option.getAttribute('value'));
-    await h.caption("Review the device limit, token amount and verified payment recipient, then approve prepayment. It is separate from device operating funds.");
-    let before=evidence.transactions.length;await h.click(page.getByRole('button',{name:'Prepay from connected wallet in one transaction'}));await transactions(page,before,1);
-    const apply=page.getByRole('button',{name:'Apply due prepaid payment'});await apply.waitFor({timeout:60000});
-    await h.caption("Apply the due prepaid payment to activate capacity. This uses the subscription balance, not another wallet payment; approval still costs a network fee.");
-    before=evidence.transactions.length;await h.click(apply);await transactions(page,before,1);
-    await h.click(h.sidebar('Device capacity'));await page.getByText(/0 active devices \/ 100 allowed/).waitFor({timeout:60000});
-    await h.caption("The organization now has capacity for 100 devices. Next, fund device activity; no software has been installed yet.");await h.pause(2500);
+    await h.caption("Choose Billing. This demonstration uses test tokens and a disposable test tariff, not commercial pricing.");
+    const plan = page.getByRole("radiogroup", { name: "Plan" }).getByRole("radio").filter({ hasText: /Pay with SUI/ }).first();
+    await plan.waitFor({ timeout: 60000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('[role="radio"]')].some(b => !b.disabled && b.textContent.includes("Pay with SUI")), null, { timeout: 60000 });
+    await h.click(plan);
+    await h.caption("Review the device limit, token amount and price, then click Pay and approve. It is separate from funds for your devices.");
+    let before = evidence.transactions.length;
+    await h.click(page.getByRole("button", { name: /^Pay [0-9.,]+ SUI$/ }));
+    await transactions(page, before, 1);
+    // A first purchase also starts the period; the console asks for that second approval itself.
+    const activate = page.getByRole("button", { name: "Activate device slots", exact: true });
+    const done = page.getByText("Done. Your device slots are active.", { exact: false });
+    if (await done.first().waitFor({ timeout: 120000 }).then(() => true, () => false)) {
+      await transactions(page, before, 2);
+    } else {
+      await h.caption("Activate your device slots. This uses the plan balance, not another wallet payment; approval still costs a network fee.");
+      before = evidence.transactions.length; await h.click(activate); await transactions(page, before, 1);
+    }
+    await page.getByText("Devices on your plan", { exact: true }).waitFor({ timeout: 60000 });
+    await h.caption("The organization now has places for 100 devices. Next, add funds for device activity; no software has been installed yet.");
+    await h.pause(2500);
   },
 
   async fund(page, h) {
-    await h.caption("Choose Device and storage budgets in the sidebar.");
-    await h.click(h.sidebar("Device and storage budgets"));
-    await page.getByRole("heading", { name: "Device and storage budgets", exact: true }).waitFor();
+    await h.caption("Choose Billing in the sidebar, then Funds for your devices.");
+    await h.click(h.sidebar("Billing"));
+    const funds = page.getByRole("heading", { name: "Funds for your devices", exact: true });
+    await funds.waitFor();
+    await funds.scrollIntoViewIfNeeded();
     await h.pause(1500);
-    const amount = page.getByLabel(/^(Initial deposit|Deposit) \(SUI\)/);
-    await h.caption("Enter a deposit in SUI. Devices draw report and storage fees from this budget, within your limits.");
-    await h.type(amount, "0.001");
+    await h.caption("Move the planner sliders, or enter an amount to add in SUI. Devices use these funds within your limits. File and log storage has its own Storage funds card.");
+    await h.type(page.getByLabel("Amount to add (SUI)"), "0.001");
     const before = evidence.transactions.length;
-    await h.caption("Approve the deposit in your wallet. A budget is created only if your fleet needs one.");
-    await h.click(page.getByRole("button", { name: /^(Create budget and deposit|Deposit)$/ }).first());
+    await h.caption("Click Add funds and approve the deposit in your wallet. Your first deposit sets up your device funds.");
+    await h.click(page.getByRole("button", { name: "Add funds", exact: true }));
     await transactions(page, before, 1);
     await page.getByRole("status").filter({ hasText: /Confirmed/ }).first().waitFor({ timeout: 60000 });
-    await h.caption("Confirmed. The balance under Keep devices reporting now covers device activity.");
+    await h.caption("Confirmed. Device funds now shows the confirmed deposit. Device readiness and health are checked separately.");
     await h.pause(3000);
   },
 
@@ -282,9 +292,11 @@ const STEPS = {
   },
 
   async "enroll-batch"(page, h) {
-    await h.caption("For a production batch, choose Enrollment in the sidebar.");
-    await h.click(h.sidebar("Enrollment"));
-    await page.getByRole("heading", { name: "Enrollment", exact: true }).waitFor();
+    await h.caption("For a production batch, choose Devices in the sidebar, then Add devices.");
+    await h.click(h.sidebar("Devices"));
+    await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
+    await h.click(page.getByRole("button", { name: "Add devices", exact: true }).first());
+    await page.getByRole("heading", { name: "Add devices", exact: true }).waitFor();
     await h.pause(1200);
     let before;
     const policy = process.env.GUIDE_DEMO_POLICY;
@@ -293,21 +305,22 @@ const STEPS = {
       await option.waitFor({ state: "attached", timeout: 60000 });
       const remaining = Number((await option.textContent()).match(/(\d+) left/)?.[1] || 0);
       if (remaining < 2) throw new Error("demo enrollment policy has fewer than two reservations; reconcile its claims before reuse");
-      await h.caption("Reuse the demo batch policy. First-time operators set a quota and lifetime, then Create policy.");
+      await h.caption("Reuse the demo enrollment batch. First-time operators set a quota and lifetime, then Create batch.");
       await page.locator("#policy").selectOption(policy);
     } else {
-      await h.caption("1. Create a batch policy: how many devices may enroll, and for how long.");
+      await h.caption("1. Create an enrollment batch: how many devices may enroll, and for how long.");
       await h.type(page.locator('input[name="quota"]'), "10");
       await h.type(page.locator('input[name="days"]'), "14");
       before = evidence.transactions.length;
-      await h.click(page.getByRole("button", { name: "Create policy" }));
+      await h.click(page.getByRole("button", { name: "Create batch", exact: true }));
       await transactions(page, before, 1);
     }
     await page.waitForFunction(() => document.querySelector("#policy")?.value, null, { timeout: 60000 });
-    await h.caption("2. Reserve names and serial numbers: paste a roster CSV and click Check.");
+    await h.caption("2. Add devices: import a CSV of serial numbers and names. Rows are checked as you type.");
+    await h.click(page.getByRole("tab", { name: "Import CSV", exact: true }));
     await h.type(page.getByLabel("Roster CSV", { exact: true }), `serial,alias\nSN-${VERSION.slice(-6)}-1001,line-a-${VERSION.slice(-6)}-001\nSN-${VERSION.slice(-6)}-1002,line-a-${VERSION.slice(-6)}-002`, 25);
+    await h.click(page.getByText("Advanced", { exact: true }));
     await h.type(page.getByLabel("Enrollment gas per claim"), "0.005");
-    await h.click(page.getByRole("button", { name: "Check", exact: true }));
     await page.getByTestId("reservation-check").waitFor();
     await h.caption("Download the credentials: the only copy of the claim keys, for your factory provisioning media.");
     await h.click(page.getByRole("checkbox", { name: "I understand this download is the only copy of these credentials" }));
@@ -316,7 +329,7 @@ const STEPS = {
     const file = await download;
     await file.delete(); // Claim keys never leave this run.
     evidence.steps.push({ step: currentStep, credentials: "downloaded and deleted unread" });
-    await h.caption("3. Register the claims on chain. Each device then enrolls itself at first boot.");
+    await h.caption("3. Register and enroll: approve the pending transactions. Each device then enrolls itself at first boot.");
     const run = page.getByRole("button", { name: /^Run \d+ pending transactions?$/ });
     await run.waitFor();
     before = evidence.transactions.length;
@@ -329,8 +342,8 @@ const STEPS = {
   },
 
   async "publish-version"(page, h) {
-    await h.caption("Choose Software library in the sidebar to publish software.");
-    await h.click(h.sidebar("Software library"));
+    await h.caption("Choose Software in the sidebar to publish software.");
+    await h.click(h.sidebar("Software"));
     await page.getByRole("heading", { name: "Software library", exact: true }).waitFor();
     await h.pause(1200);
     const setup = page.getByRole("button", { name: "Set up publishing", exact: true });
@@ -365,17 +378,20 @@ const STEPS = {
     await h.click(page.getByRole("button", { name: "Upload and publish version" }));
     await transactions(page, before, 1, 240000);
     await page.getByRole("heading", { name: "Version published" }).waitFor({ timeout: 120000 });
-    await h.caption("Version published. It is now in the library, ready to deploy.");
+    await h.caption("Version published. It is now in the library, ready to send from Updates.");
     await h.pause(3500);
   },
 
   async "deploy-group"(page, h) {
     if (process.env.GUIDE_RESULT_ONLY === '1') {
-      await h.caption("After the Linux device client processes the update, open Deployments to verify its result. This is a disposable software test, not a physical Raspberry Pi.");
-      await h.click(h.sidebar('Deployments'));
+      await h.caption("After the Linux device client processes the update, open Update history to verify its result. This is a disposable software test, not a physical Raspberry Pi.");
+      await h.click(h.sidebar('Updates'));
+      const history = page.getByRole("heading", { name: "Update history", exact: true });
+      await history.waitFor({timeout:60000}); await history.scrollIntoViewIfNeeded();
+      await h.click(page.getByRole("button", { name: "By device", exact: true }));
       await page.getByText(DEVICE_NAME,{exact:true}).first().waitFor({timeout:60000});
-      await page.getByText('Applied',{exact:true}).first().waitFor({timeout:90000});
-      await h.caption("Applied is a verified device receipt: the client downloaded the software, ran its configured installer and reported success. Deployment created alone did not prove this.");
+      await page.getByText('Updated',{exact:true}).first().waitFor({timeout:90000});
+      await h.caption("Updated is a verified device receipt: the client downloaded the software, ran its configured installer and reported success. Sending the update alone did not prove this.");
       await h.pause(4500);return;
     }
     await h.caption("On Devices, open the Device groups tab and create a group.");
@@ -409,26 +425,31 @@ const STEPS = {
     }
     await h.pause(2000);
     await h.click(dialog.getByRole("button", { name: "×", exact: true }));
-    await h.caption("In the component library, choose Deploy this version.");
-    await h.click(h.sidebar("Software library"));
+    await h.caption("In Software, choose Deploy this version. It opens New update on Updates.");
+    await h.click(h.sidebar("Software"));
     await h.click(page.getByRole("heading", { name: `Version ${VERSION}`, exact: true }).locator("..").getByRole("link", { name: "Deploy this version" }));
-    await page.getByRole("heading", { name: "Deploy software", exact: true }).waitFor();
-    await h.caption("Select the group as the target. The desired-state option keeps this version requested for group members.");
+    await page.getByRole("heading", { name: "New update", exact: true }).waitFor();
+    await h.caption("Select the group as the target and choose Update all now. Keep these groups on this version keeps group members on this release.");
     await h.click(page.getByRole("checkbox", { name: /^guide-pilot [1-9][0-9]* devices?$/ }));
+    await h.click(page.getByRole("radio", { name: /^Update all now/ }));
     before = evidence.transactions.length;
-    await h.caption("Click Deploy and approve. Each device in the group checks its membership and applies it.");
-    await h.click(page.getByRole("button", { name: /^Deploy to 1 target$/ }));
+    await h.caption("Click Approve and update, and approve in your wallet. Each device in the group checks its membership and applies it.");
+    await h.click(page.getByRole("button", { name: /^Approve and update 1 target$/ }));
     await transactions(page, before, 1, 180000);
-    await page.getByText("Deployment created", { exact: true }).waitFor({ timeout: 120000 });
-    await h.caption("Deployment created. Devices report signed results under Deployments.");
-    await h.click(page.getByRole("link", { name: "View deployments" }));
-    await page.getByRole("heading", { name: "Deployments", exact: true }).waitFor();
+    await page.getByText("Update sent", { exact: true }).waitFor({ timeout: 120000 });
+    await h.caption("Update sent. Devices report signed results under Update history.");
+    await h.click(page.getByRole("button", { name: "See it in Update history" }).or(page.getByRole("link", { name: "See it in Update history" })).first());
+    await page.getByRole("heading", { name: "Update history", exact: true }).waitFor();
     await h.pause(3500);
   },
 
   async "access-policy"(page, h) {
-    await h.caption("Open Access policies. A policy controls decryption for confidential releases.");
-    await h.click(h.sidebar("Access policies"));
+    await h.caption("In Software, open Who can open private releases. A policy controls decryption for confidential releases.");
+    await h.click(h.sidebar("Software"));
+    const access = page.locator("#access");
+    await access.waitFor({ timeout: 60000 });
+    if (!(await access.evaluate(el => el.open))) await h.click(access.locator("summary").first());
+    await page.getByRole("heading", { name: "Who can open private releases", exact: true }).waitFor({ timeout: 60000 });
     let before;
     const knownPolicy = process.env.GUIDE_ACCESS_POLICY;
     const regions = page.getByRole("region", { name: "Policy guide-release", exact: true });
@@ -442,7 +463,7 @@ const STEPS = {
     }
     const policy = existingPolicy;
     await policy.waitFor({ timeout: 90000 });
-    await h.caption("Choose Group and select guide-pilot. Membership determines which devices may request keys.");
+    await h.caption("Choose Group (you administer) and select guide-pilot. Membership determines which devices may request keys.");
     await policy.getByLabel("Recipient type").selectOption("group");
     const group = policy.getByLabel("Group", { exact: true });
     const recipient = process.env.GUIDE_DEMO_GROUP || await group.locator("option").filter({ hasText: "guide-pilot" }).getAttribute("value");
@@ -460,67 +481,71 @@ const STEPS = {
   },
 
   async "fleet-settings"(page, h) {
-    await h.caption("Open Fleet settings to choose reporting and update intervals.");
-    await h.click(h.sidebar("Fleet settings"));
-    await page.getByRole("heading", { name: "Fleet settings", exact: true }).waitFor();
+    await h.caption("Open Settings, then Device reporting, to choose reporting and update intervals.");
+    await h.click(h.sidebar("Settings"));
+    await page.getByRole("heading", { name: "Device reporting", exact: true }).waitFor();
     await page.locator('input[name="checkIntervalMs"]:not(:disabled)').first().check();
-    await h.caption("Review the estimate, then save. Saving settings does not add money to the budget.");
+    await h.caption("Review the estimate, then save. Saving settings does not add funds.");
     const before = evidence.transactions.length;
     await h.click(page.getByRole("button", { name: "Save settings", exact: true }));
     await h.pause(500);
     const confirm = page.getByRole("button", { name: "Save anyway", exact: true });
     if (await confirm.isVisible()) {
-      await h.caption("This small demo budget does not cover the estimate. Save anyway records settings only; it adds no funds.");
+      await h.caption("This small demo fleet's funds do not cover the estimate. Save anyway records settings only; it adds no funds.");
       await h.click(confirm);
     }
     await transactions(page, before, 1);
     await page.getByRole("status").filter({ hasText: "Settings saved. Devices apply them at their next check." }).waitFor({ timeout: 90000 });
-    await h.caption("Devices apply settings at their next check. The Device and storage budgets page holds their funds separately.");
-    await h.click(h.sidebar("Device and storage budgets"));
+    await h.caption("Devices apply settings at their next check. Billing, under Funds for your devices, holds their funds separately.");
+    await h.click(page.getByRole("link", { name: /^Device funds on Billing/ }));
+    await page.getByRole("heading", { name: "Funds for your devices", exact: true }).waitFor();
     await h.pause(3000);
   },
 
   async "staged-rollout"(page, h, extra) {
-    await h.caption("Choose Rollouts in the sidebar to release in stages.");
-    await h.click(h.sidebar("Rollouts"));
-    await page.getByRole("heading", { name: "Staged rollouts", exact: true }).waitFor();
+    await h.caption("Choose Updates in the sidebar, then New update, to release in stages.");
+    await h.click(h.sidebar("Updates"));
+    await page.getByRole("heading", { name: "Updates", exact: true }).waitFor();
     await h.pause(1500);
     let before;
     if (!extra.rollout) {
-    await h.caption("Open Create a gradual rollout. Choose the published version and matching device platform from your library.");
-    await h.click(page.getByText("Create a gradual rollout", { exact: true }));
-    const library = page.getByLabel("Published library version and platform");
-    const recipe = library.locator("option").filter({hasText:`guide-app ${VERSION} · linux/x86_64`});
-    await recipe.waitFor({state:"attached",timeout:90000});
+    const start = page.getByRole("button", { name: "New update", exact: true });
+    if (await start.isVisible()) await h.click(start);
+    await page.getByRole("heading", { name: "New update", exact: true }).waitFor();
+    await h.caption("Choose the published version and devices, then under How to roll out choose Roll out gradually.");
+    const library = page.getByLabel("Software version");
+    const recipe = library.locator("option").filter({ hasText: `guide-app ${VERSION}` });
+    await recipe.waitFor({ state: "attached", timeout: 90000 });
     await library.selectOption(await recipe.getAttribute("value"));
-    await h.caption("A cohort is a batch of devices. Add named devices or groups to the first batch; a device belongs to only one batch.");
-    await h.click(page.getByRole("checkbox",{name:new RegExp(DEVICE_NAME)}));
-    await h.caption("Set the pacing, observation period and failure threshold, then review the exact plan. Creating a rollout does not start any device.");
-    await h.click(page.getByRole("button",{name:"Review rollout",exact:true}));
-    let before = evidence.transactions.length;
-    await h.click(page.getByRole("button", { name: "Confirm creation in wallet",exact:true }));
+    await h.click(page.getByRole("checkbox", { name: new RegExp(DEVICE_NAME) }));
+    await h.click(page.getByRole("radio", { name: /^Roll out gradually/ }));
+    await h.caption("Set the number of batches. Each device belongs to only one batch.");
+    await h.type(page.getByLabel("Number of batches"), "1");
+    await h.caption("Set the wait between batches and the failure limit, then review the exact plan. Creating a rollout does not start any device.");
+    before = evidence.transactions.length;
+    await h.click(page.getByRole("button", { name: "Approve and create rollout", exact: true }));
     await transactions(page, before, 1);
-    const overview = page.getByTestId("rollout-overview");
-    await overview.waitFor({ timeout: 90000 });
-    await h.caption("Select the rollout, then admit the first devices after checking device health.");
+    await page.getByText("Rollout created", { exact: true }).waitFor({ timeout: 90000 });
     } else {
       await h.caption("Progress is saved on chain. Return to the recorded rollout to continue without recreating it.");
+      await page.goto(`${base}/updates/?rollout=${extra.rollout}`);
     }
-    const select = page.getByLabel(/^Rollout/);
-    await select.waitFor({ timeout: 60000 });
-    const option = extra.rollout ? select.locator(`option[value="${extra.rollout}"]`) : select.locator("option").filter({ hasText: `guide-app ${VERSION} ·` });
-    await option.waitFor({ state: "attached", timeout: 60000 });
-    const value = await option.getAttribute("value");
-    await select.selectOption(value);
+    const overview = page.getByTestId("rollout-overview");
+    await overview.waitFor({ timeout: 90000 });
+    const card = overview.getByRole("article").filter({ hasText: `guide-app ${VERSION}` }).first();
+    await card.getByText("Running", { exact: true }).waitFor({ timeout: 90000 });
+    await h.caption("Under Active rollouts, choose Start next batch to admit the first devices after checking device health.");
+    await h.click(card.getByRole("button", { name: "Start next batch", exact: true }));
+    const panel = page.locator("#rollout-panel");
+    await panel.waitFor({ timeout: 60000 });
     await h.pause(1500);
     await h.caption("This plan is created with devices waiting, not installed. Only admit devices after reporting is configured and current signed health is available.");
-    await page.getByText(/Active · cohort/).first().waitFor({timeout:90000});
     await h.caption("Pause stops new devices from starting; it does not undo an update already allowed to start. This example deliberately admits no devices.");
-    await h.type(page.getByLabel("Audit reason"),"Guide demonstration: wait for configured device reporting");
+    await h.type(panel.getByLabel("Audit reason"), "Guide demonstration: wait for configured device reporting");
     before = evidence.transactions.length;
-    await h.click(page.getByRole("button",{name:"Pause",exact:true}));
-    await transactions(page,before,1);
-    await page.getByText(/Paused · cohort/).first().waitFor({timeout:90000});
+    await h.click(panel.getByRole("button", { name: "Pause", exact: true }));
+    await transactions(page, before, 1);
+    await card.getByText("Paused", { exact: true }).waitFor({ timeout: 90000 });
     await h.caption("The saved plan is paused. Return after reporting is ready to resume and explicitly approve the next batch. This clip does not demonstrate a healthy rollout or automatic advancement.");
     await h.pause(4000);
   },

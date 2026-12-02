@@ -6,7 +6,7 @@ from a device signature verified in the browser. Data that cannot be verified,
 is out of date, or is never published is shown as **unavailable** with the
 reason. The dashboard never shows stale or partial values in its place.
 
-## Device services (`/services/?device=ID`)
+## Device services (Devices → device → Services; `/services/?device=ID` redirects)
 
 The page needs the direct-chain fleet data configuration (`NEXT_PUBLIC_FLEET_DATA`;
 see [serverless fleet data](SERVERLESS_FLEET_DATA.md)). It lists devices from the
@@ -93,7 +93,7 @@ desired, reported and delta documents as text. The checks on every document:
 The decrypted documents follow the same rules as log records: they stay in page
 memory and are discarded with the archive or when the session expires.
 
-## Staged rollouts (`/rollouts/`)
+## Staged rollouts (Updates → Active rollouts, `/updates/`; `/rollouts/` redirects)
 
 The overview lists every schema-3 rollout the connected account created, with:
 

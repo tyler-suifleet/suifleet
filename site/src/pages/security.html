@@ -1,90 +1,32 @@
-<div class="secure">
+<div class="secure screen">
 
-<section class="page-head"><div class="wrap">
-<h1>Security and custody</h1>
-<p class="lead">Your account approves fleet changes. Each device has its own identity, and private releases are encrypted before upload. Here is what those protections mean and what your team still controls.</p>
-</div></section>
+<header class="screen-head">
+<h1>Security, in plain terms</h1>
+<p class="lead">You approve every change, each device has its own key, and private software is encrypted before upload.</p>
+</header>
 
-<section class="section flush-top"><div class="wrap">
-<div class="tile night custody">
-<div>
-<h2>You hold the keys.</h2>
-<p>SuiFleet never holds your account key or any device key, and the console never asks for a recovery phrase. SuiFleet holds the capability to upgrade its own smart-contract packages; upgrades keep existing interfaces compatible and are planned, checked against the chain and reviewed before they are signed.</p>
-</div>
-</div>
-</div></section>
-
-<section class="section flush-top"><div class="wrap">
-<h2 class="block-title">Who holds which key</h2>
-<p class="lead block-lead">Use account permissions to decide who may deploy, and access policies to decide which devices may open private releases. These are different permissions. Review every approval request before confirming it.</p>
-<div class="info-grid">
+<div class="info-grid four">
 <article class="info-card">
-<h3>Your account key</h3>
-<p class="info-label">Held by</p>
-<p>You: in your wallet (Slush, an extension wallet) or, with Google sign-in, an ephemeral browser key with a zero-knowledge proof issued through Mysten Labs' Enoki service.</p>
-<p class="info-label">Used for</p>
-<p>Registering devices, publishing versions, deploying, funding and changing permissions. Changes require the applicable account approval. Browsing and other read-only views do not require a payment approval.</p>
+<h2>You hold the keys</h2>
+<p>Your sign-in approves every change to your fleet. SuiFleet never holds your keys or your devices’ keys, and never asks for a recovery phrase.</p>
 </article>
 <article class="info-card">
-<h3>Device key</h3>
-<p class="info-label">Held by</p>
-<p>Each device. It is generated on the device at first boot, stored with owner-only permissions (with key isolation, readable only by a separate signer service), and is not uploaded by the SuiFleet client. PKCS#11 tokens are supported as an alternative.</p>
-<p class="info-label">Used for</p>
-<p>Signing the device's reports, health and log archives, and decrypting releases addressed to it.</p>
+<h2>Each device proves who it is</h2>
+<p>A device creates its own key when it first starts, and that key never leaves it. Every report is signed, so nobody can fake or quietly change one.</p>
 </article>
 <article class="info-card">
-<h3>Enrollment claim keys</h3>
-<p class="info-label">Held by</p>
-<p>You, in the downloaded credentials file, until each device uses its claim once.</p>
-<p class="info-label">Used for</p>
-<p>Letting a device prove it is the one you reserved during batch enrollment.</p>
+<h2>Updates are checked and private</h2>
+<p>Devices check each update against its recorded fingerprint before installing anything. Private files can only be opened by devices you allow.</p>
 </article>
 <article class="info-card">
-<h3>Decryption key shares</h3>
-<p class="info-label">Held by</p>
-<p>Independent Seal key servers, each holding a share; a threshold of them must agree.</p>
-<p class="info-label">Used for</p>
-<p>Releasing a decryption key only to identities the on-chain access policy allows.</p>
+<h2>You stay in control</h2>
+<p>Your own installer handles installation, restarts and rollback. You can remove a device’s access at any time.</p>
 </article>
 </div>
-</div></section>
 
-<section class="section flush-top"><div class="wrap">
-<h2 class="block-title">What the records prove</h2>
-<div class="info-grid">
-<article class="info-card"><h3>Release authority</h3><p>Only accounts holding the right on-chain capability or delegation can publish or deploy. Delegated decryption rights never grant publishing or deployment rights.</p></article>
-<article class="info-card"><h3>Integrity</h3><p>Devices verify each recipe and artifact against the digests recorded on chain before running anything, and reject versions they do not support.</p></article>
-<article class="info-card"><h3>Device reports</h3><p>A result or health report is signed by the device's own key and checked against its current registration. It proves which device identity reported, not that the hardware booted correctly or is uncompromised; software keys are not hardware attestation.</p></article>
-<article class="info-card"><h3>History</h3><p>Transactions provide tamper-evident public history. Live objects and latest health snapshots can change or be retired; older history may require an archival provider. Do not treat the dashboard as an indefinite archive.</p></article>
+<div class="note-row">
+<p><b>Good to know:</b> device names, groups and update records are publicly visible, so keep personal or confidential details out of them. A signed report shows which device sent it, not that the device is healthy.</p>
+<p class="links-line"><a href="{{docs_url}}access/">Full security model ↗</a> <a href="{{repo:docs/MOVE_SECURITY.md}}">How we test ↗</a> <a href="/contact/#security">Report a problem privately →</a></p>
 </div>
-</div></section>
-
-<section class="section flush-top"><div class="wrap two-up">
-<div>
-<h2 class="block-title">Your responsibilities</h2>
-<ul class="checks roomy">
-<li>Your platform updater (SWUpdate, RAUC or your own scripts) owns OS installation, partitions, reboots, boot confirmation and firmware rollback. SuiFleet runs the commands you configure and records what they report.</li>
-<li>Protect the browser you sign in from: a compromised browser or extension can ask you to approve harmful transactions. Read what you approve, and disconnect on shared machines.</li>
-<li>Keep enrollment credential files out of source control and delete them once devices have enrolled.</li>
-<li>Remember that on-chain names, group memberships and targets are public. Use confidential delivery for anything proprietary.</li>
-</ul>
-</div>
-<div>
-<h2 class="block-title">Revocation</h2>
-<p class="body-copy">You can revoke a device or its capability, remove it from groups, close enrollment policies and revoke unused claims. Revocation stops future authority; it cannot recall a release a device has already decrypted.</p>
-<h2 class="block-title spaced-title" id="status">Security review and deployment planning</h2>
-<ul class="checks roomy">
-<li>Choose the installation, recovery and key-protection strategy that matches your devices and deployment requirements.</li>
-<li>Hardware-backed identity depends on your device’s signer and provisioning setup. Confirm compatibility and validate recovery on representative devices before a wider rollout.</li>
-<li>Contract security checks run on every change (<a href="{{repo:docs/MOVE_SECURITY.md}}">Move security gates</a>, <a href="{{repo:docs/SECURITY_CI.md}}">CI security scanning</a>).</li>
-</ul>
-</div>
-</div></section>
-
-<section class="section flush-top closing"><div class="wrap">
-<h2>Found a problem?</h2>
-<p class="lead">Send security findings to the maintainers privately, without opening a public issue.</p>
-<div class="cta-row"><a class="button primary" href="/contact/">How to report it</a></div>
-</div></section>
 
 </div>
