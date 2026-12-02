@@ -26,4 +26,10 @@ assert.equal(L.formatBytes(512),'512 B');assert.equal(L.formatBytes(2048),'2.0 K
 const pending=[{device:'0xa',atMs:2000_000},{device:'0xb',atMs:1000}];
 assert.deepEqual(L.pendingDiagnostics(pending,[archive('0xa',2,1,1000),archive('0xb',1,0,5000)]).map(p=>p.device),['0xa','0xb'],'older or non-diagnostics archives do not answer');
 assert.deepEqual(L.pendingDiagnostics(pending,[archive('0xb',1,1,5000)]).map(p=>p.device),['0xa']);
+// Device log files (reserved stream + vendor content type) list as their kind, with real names and sizes.
+const logFile=(stream,ct,atMs)=>file('0xa','l'+atMs,0,1,atMs,{stream,key:`${stream}_x.json`,content_type:ct,total_size:'2048'});
+const typed=L.uploadList([],[logFile('logs','application/vnd.suifleet.logs+json',10),logFile('diagnostics','application/vnd.suifleet.diagnostics+json',20),logFile('crash','application/json',30)],none,name);
+assert.deepEqual(typed.map(i=>i.kind),['file','diagnostics','logs'],'only matching stream and content type become log kinds');
+assert.deepEqual(L.pendingDiagnostics([{device:'0xa',atMs:15}],[],[logFile('diagnostics','application/vnd.suifleet.diagnostics+json',20)]),[],'a diagnostics file answers a request');
+assert.equal(L.pendingDiagnostics([{device:'0xa',atMs:15}],[],[logFile('logs','application/vnd.suifleet.logs+json',20)]).length,1);
 console.log('PASS: unified data list merges archives and multi-chunk uploads, filters by device/type/text, sorts newest first and tracks pending diagnostics');

@@ -23,7 +23,7 @@ import { liveArchiveEntries } from "@/lib/stream-retention";
 import { fetchManagedBudget, fetchBudgets } from "@/lib/fleet-budget";
 import { linkedDevice } from '@/lib/device-services';
 import { readDeviceData, readFleetData, listFleetDeviceIds } from '@/lib/fleet-data';
-import { archiveDecryptor, fetchVerifiedArchive, readAnchorEntries, parseCompactHead, type Archive } from '@/lib/fleet-bulk';
+import { archiveDecryptor, fetchVerifiedArchive, readAnchorEntries, parseCompactHead, verifyLogFile, type Archive } from '@/lib/fleet-bulk';
 import { requireManifest, verifyDeployment } from '@/lib/deployment-manifest';
 import { SEAL_SETTINGS } from '@/lib/seal';
 import { WALRUS_AGGREGATOR } from '@/lib/constants';
@@ -55,7 +55,7 @@ export default function FleetDataPage() {
   const [query,setQuery]=useState<LogQuery>(noQuery),[requested,setRequested]=useState<{device:string;atMs:number}[]>([]);
   // Files (generic device data)
   const [fileRows,setFileRows]=useState<DataRow[]>([]),[fileMore,setFileMore]=useState(false),[fileBusy,setFileBusy]=useState(false),[fileNote,setFileNote]=useState('');
-  const [openedFile,setOpenedFile]=useState<{item:UploadItem;bytes:Uint8Array;complete:boolean}>();
+  const [openedFile,setOpenedFile]=useState<{item:UploadItem;bytes:Uint8Array;complete:boolean;log?:Archive}>();
   const [reader,setReader]=useState(''),[wholeDevice,setWholeDevice]=useState(false),[exportUrl,setExportUrl]=useState(''),[exportToken,setExportToken]=useState('');
   const session=useRef<SessionKey | undefined>(undefined), generation=useRef(0);
   // Sharing permission is checked after the list loads so it does not delay it.
@@ -232,7 +232,12 @@ export default function FleetDataPage() {
       const whole=item.file.value.chunks>1&&uploadComplete(item);
       const bytes=whole?await files.adapter.upload(item.parts!,abort.signal,stage):await files.adapter.open(item.file,abort.signal,stage);
       if(current!==fileGeneration.current||abort.signal.aborted){bytes.fill(0);return;}
-      filePlain.current=bytes;setOpenedFile({item,bytes,complete:whole||item.file.value.chunks===1});
+      const complete=whole||item.file.value.chunks===1;
+      // Device log, diagnostics and crash files open in the log viewer after their own signature check.
+      let log:Archive|undefined;
+      if(item.kind!=='file'&&complete&&DATA_CONFIG){stage('Checking the device signature…');log=await verifyLogFile(bytes,DATA_CONFIG,item.device,item.file.value.stream);}
+      if(current!==fileGeneration.current||abort.signal.aborted){bytes.fill(0);return;}
+      filePlain.current=bytes;setOpenedFile({item,bytes,complete,log});
     }catch(e){if(current===fileGeneration.current&&!abort.signal.aborted)setMessage(`File unavailable: ${e instanceof Error?e.message:'verification failed'}.`);}
     finally{if(current===fileGeneration.current){setBusy(false);setProgress(undefined);}}
   }
@@ -258,7 +263,7 @@ export default function FleetDataPage() {
 
   const canRead=role==='owner'||role==='support';
   const items=uploadList(canRead?entries:[],fileRows,{device,kind,search},nameOf);
-  const waiting=pendingDiagnostics(requested,entries).filter(r=>!device||r.device===device);
+  const waiting=pendingDiagnostics(requested,entries,fileRows).filter(r=>!device||r.device===device);
   const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
   const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
   const filtered=!!(device||kind||search.trim());
@@ -313,7 +318,12 @@ export default function FleetDataPage() {
                 <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close}
                   actions={<span className="ml-auto flex gap-2"><button className={button} onClick={()=>save(archiveText(archive),archiveName(opened))}>Download</button>{hide(close)}</span>} />
               </div></td></tr>}
-              {openedFile && openedFile.item.id===item.id && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-2" aria-label="Verified data">
+              {openedFile?.log && openedFile.item.id===item.id && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-3">
+                {openedFile.log.shadows && <ShadowDocuments view={shadowDocumentsView(openedFile.log,0,0)} index={0} />}
+                <ArchiveView archive={openedFile.log} query={query} setQuery={setQuery} close={discardFile}
+                  actions={<span className="ml-auto flex gap-2"><button className={button} onClick={downloadFile}>Download</button>{hide(discardFile)}</span>} />
+              </div></td></tr>}
+              {openedFile && !openedFile.log && openedFile.item.id===item.id && <tr><td colSpan={6} className="bg-slate-50 px-3 py-3"><div className="space-y-2" aria-label="Verified data">
                 <p>Verified {openedFile.complete?'file':'part'} · {formatBytes(openedFile.bytes.length)} · {openedFile.item.file!.value.content_type}</p>
                 {preview!==undefined?<pre className="max-h-96 overflow-auto whitespace-pre-wrap" data-testid="data-preview">{preview}</pre>:<p>No preview for this file type or size. Download it instead.</p>}
                 <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button>{hide(discardFile)}</div>

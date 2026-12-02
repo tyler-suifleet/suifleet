@@ -1,6 +1,6 @@
 // One list of everything a fleet's devices uploaded: log, diagnostics and crash
 // archives plus generic device files (multi-chunk uploads shown once).
-import type { Anchor } from './fleet-bulk';
+import { logFileStream, type Anchor } from './fleet-bulk';
 import type { DataRow } from './data-browser';
 
 export type ArchiveEntry = { device: string; index: number; anchor: Anchor };
@@ -41,7 +41,7 @@ export function uploadList(archives: ArchiveEntry[], files: DataRow[], filters: 
       existing.parts.push(row);
       if (row.value.chunk < existing.file!.value.chunk) existing.file = row;
       existing.atMs = Math.max(existing.atMs, atMs);
-    } else items.set(id, { id, device: row.device, kind: 'file', atMs: Number.isFinite(atMs) ? atMs : 0, file: row, parts: [row] });
+    } else items.set(id, { id, device: row.device, kind: logFileStream(row.value.stream, row.value.content_type) ?? 'file', atMs: Number.isFinite(atMs) ? atMs : 0, file: row, parts: [row] });
   }
   const needle = filters.search.trim().toLowerCase();
   return [...items.values()]
@@ -66,7 +66,8 @@ function searchText(item: UploadItem, deviceName: (device: string) => string) {
 /** Every chunk of a multi-chunk upload has been loaded. */
 export const uploadComplete = (item: UploadItem) => !!item.file && !!item.parts && item.parts.length === item.file.value.chunks;
 
-/** A diagnostics request is answered once that device anchors a newer diagnostics archive. */
-export function pendingDiagnostics(pending: { device: string; atMs: number }[], archives: ArchiveEntry[]) {
-  return pending.filter(p => !archives.some(a => a.device === p.device && Number(a.anchor.kind) === 1 && Number(a.anchor.at_ms) >= p.atMs - 60_000));
+/** A diagnostics request is answered once that device uploads a newer diagnostics archive or file. */
+export function pendingDiagnostics(pending: { device: string; atMs: number }[], archives: ArchiveEntry[], files: DataRow[] = []) {
+  return pending.filter(p => !archives.some(a => a.device === p.device && Number(a.anchor.kind) === 1 && Number(a.anchor.at_ms) >= p.atMs - 60_000)
+    && !files.some(f => f.device === p.device && logFileStream(f.value.stream, f.value.content_type) === 'diagnostics' && Number(f.atMs) >= p.atMs - 60_000));
 }
