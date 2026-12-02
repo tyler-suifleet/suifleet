@@ -29,7 +29,17 @@ export default function AccessPage() {
     try {
       const result = await execute({ transaction: build() });
       setMessage(`${done} (${result.digest})`);
-      await policies.refetch();
+      // The fullnode can index the change a few seconds after execution; refresh until the list reflects it.
+      const before = JSON.stringify(policies.data ?? null, (_k, v) => typeof v === "bigint" ? v.toString() : v);
+      const key = (data: unknown) => JSON.stringify(data ?? null, (_k, v) => typeof v === "bigint" ? v.toString() : v);
+      let latest = key((await policies.refetch())?.data);
+      void (async () => {
+        for (const delay of [2000, 4000, 8000]) {
+          if (latest !== before) return;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          latest = key((await policies.refetch())?.data);
+        }
+      })();
       return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
