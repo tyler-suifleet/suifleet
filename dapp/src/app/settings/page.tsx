@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { FleetReportingSetup } from "@/components/FleetReportingSetup";
 import { OrganizationSecurity } from "@/components/OrganizationSecurity";
 import { FleetSettingsPanel, StorageEndpoints } from "@/components/FleetSettings";
+import { FleetName } from "@/components/FleetName";
 
 const SECTIONS = [
   { id: "reporting", title: "Device reporting", description: "Updates and health checks" },
@@ -29,6 +30,7 @@ export default function SettingsPage() {
   }, []);
   return <div className="max-w-6xl space-y-6">
     <PageHeader title="Fleet settings" subtitle="Manage how your fleet checks in, stores data and stays protected." />
+    <FleetName />
     <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label="Settings sections" className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm lg:sticky lg:top-6 lg:grid-cols-1">
         {SECTIONS.map(section => <button key={section.id} type="button" aria-pressed={active === section.id}

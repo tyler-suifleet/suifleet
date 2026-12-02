@@ -12,7 +12,7 @@ const { appRequire } = require("./frontend_test_utils.cjs");
 const { build } = appRequire("esbuild"), { chromium } = appRequire("playwright");
 
 const src = path.resolve(__dirname, "../dapp/src"), fakes = path.resolve(__dirname, "browser/fleet-settings-fakes.js");
-const importers = new Set([path.join(src, "components/OrganizationSecurity.tsx"), path.join(src, "components/MultisigAdministrator.tsx"), path.join(src, "components/StreamRetention.tsx"), path.join(src, "components/FleetSettings.tsx"), path.join(src, "components/FleetBudget.tsx"), path.join(src, "hooks/useCostQuote.ts"), path.join(src, "components/FleetReportingSetup.tsx"), path.join(src, "hooks/useFleetDataConfig.ts")]);
+const importers = new Set([path.join(src, "components/FleetName.tsx"), path.join(src, "components/OrganizationSecurity.tsx"), path.join(src, "components/MultisigAdministrator.tsx"), path.join(src, "components/StreamRetention.tsx"), path.join(src, "components/FleetSettings.tsx"), path.join(src, "components/FleetBudget.tsx"), path.join(src, "hooks/useCostQuote.ts"), path.join(src, "components/FleetReportingSetup.tsx"), path.join(src, "hooks/useFleetDataConfig.ts")]);
 // The full settings page includes organization security; its wallet hooks use
 // the same controlled boundary as the reporting/storage panels. Include the
 // nested multisig and reporting panels: they read wallet/client hooks even
