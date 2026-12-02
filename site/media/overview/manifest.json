@@ -135,8 +135,8 @@
     "site/overview/render_overview.py": "55b3f3545adbaa4ce746808aef26388109ce6cd351faa65a8effee40040bae4e",
     "site/motion-sample/src/overview.tsx": "27bcb154a61a0a04dbbc076ad8888da7cbd09eee4f6b137192dfc795940b40dd",
     "site/motion-sample/overview-render.mjs": "01d8d2356de00e974cfe8f594813b9bb95ae4f49b666536c8eab8f08af22a141",
-    "site/motion-sample/package.json": "180f9b32736fef5e613def2c90f5bc97e970dddf6376b33c33f352770de24776",
-    "site/motion-sample/package-lock.json": "cfea27dffa0c1a16bc75f986b7f62db6d8c8136d8803d5ed94c41f7253856207"
+    "site/motion-sample/package.json": "19ed2ef8fe3094e01e5c618c386dfbf5ca1eee3f6ed2afc04792a7a84b51b084",
+    "site/motion-sample/package-lock.json": "1d6eb7fe0178d0b701e9cc0cebde8157f985e384099dc5d353947a464c4b3f33"
   },
   "assets_sha256": {
     "site/motion-sample/art/editorial-scene.png": "681e178c457ddfeaade782bdd8ab62fd12533ac8f53cb18e2c4b8b559d09555f",
@@ -150,9 +150,9 @@
       "width": 1280,
       "height": 720,
       "fallback": "overview-landscape.mp4",
-      "fallback_sha256": "1732f966aa9a96d6691eec124570121e0b40351d75b1a112eb883e7b949fe89d",
+      "fallback_sha256": "db7deaed12511753d1f0dbc048c8c5af4e7172cf9b7fa6641757cf2ea1695d84",
       "file": "overview-landscape.webm",
-      "file_sha256": "5ac5996aa197ea553a90c4503f407d6489d10304f63e0bbae6763ca65f3142b5",
+      "file_sha256": "4707ca3163eda12f69358050099ada6618922fd077765753b628c2a4d4d7f56b",
       "poster": "overview-landscape.jpg",
       "poster_sha256": "d72d2ad738031977ab848b94079a4e7cc98a48a2bfc41227999ba6ac1d2f4145"
     },
@@ -161,9 +161,9 @@
       "width": 720,
       "height": 1280,
       "fallback": "overview-portrait.mp4",
-      "fallback_sha256": "27b5ef7f15fb2d68f0a86cacceb1f40a0db1272149c77105644c80f92f6ab88a",
+      "fallback_sha256": "aebd3a3ca0d9559d641b9884018dcd01a559fa9fd581c498b89dcafb5777be5f",
       "file": "overview-portrait.webm",
-      "file_sha256": "b001af83961b459b3079e823fb86a5609d388f0752712288b11d12133d9b582b",
+      "file_sha256": "873dff0f6fd014377c387c4e02ac9db12e229f90590388e603db581ee49841e4",
       "poster": "overview-portrait.jpg",
       "poster_sha256": "e8d90a18c94cad69ab67936601e60ba9811eadae3e7b4984fd3e7e7052c39fd9"
     }

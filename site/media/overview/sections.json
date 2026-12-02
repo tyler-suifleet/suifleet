@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "kind": "overview-chapter-excerpts",
-  "source_manifest_sha256": "c641ad3dbc7a3cf748d8950bced52e12e997de61d1938641318ca91478f4a1fc",
-  "source_video_sha256": "1732f966aa9a96d6691eec124570121e0b40351d75b1a112eb883e7b949fe89d",
+  "source_manifest_sha256": "eb9fdf33adcc62a0c573c3e0a0b87b684e1afec3f9549db5c685c214512ba749",
+  "source_video_sha256": "db7deaed12511753d1f0dbc048c8c5af4e7172cf9b7fa6641757cf2ea1695d84",
   "renderer_sha256": "3861aa910d634bfafabc08068b17d4c1177587b9e49cad85fe2880923148c660",
   "clips": [
     {
