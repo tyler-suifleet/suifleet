@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import FleetDataPage from '../../dapp/src/app/data/page';
 import { FleetDataBcs, DATA_CONFIG } from '../../dapp/src/lib/fleet-data';
 import { bcs } from '@mysten/sui/bcs';
@@ -22,7 +23,8 @@ const client = {
 export const useCurrentAccount = () => account;
 export const useCurrentClient = () => client;
 export const useDAppKit = () => ({});
+export const useCurrentNetwork = () => 'testnet';
 export const useDevices = () => ({data:[]});
 export const useFleetTransaction = () => ({isPending:false,mutateAsync:async()=>{throw Error('No writes authorized by browser fixture');}});
 window.pilotAcceptance = {fail: value=>{state.fail=value;}, pages:()=>state.pages};
-createRoot(document.getElementById('root')).render(<FleetDataPage/>);
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><FleetDataPage/></QueryClientProvider>);

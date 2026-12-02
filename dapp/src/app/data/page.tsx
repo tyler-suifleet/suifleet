@@ -1,54 +1,77 @@
 "use client";
-import { ReportingHelp } from "@/components/ReportingHelp";
-import { ReportingReadiness } from "@/components/ReportingReadiness";
-import { liveArchiveEntries } from "@/lib/stream-retention";
-import { StreamRetentionPanel } from "@/components/StreamRetention";
-
-import { useFleetSelection } from "@/hooks/useFleetSelection";
-import { fetchManagedBudget } from "@/lib/fleet-budget";
-import { useFleetDataConfig } from "@/hooks/useFleetDataConfig";
-import { DataUsage } from "@/components/DataUsage";
+// One list of everything the selected fleet's devices uploaded: logs,
+// diagnostics, crash reports and files. Items stay encrypted until opened;
+// opening verifies the device signature and decrypts under a five-minute
+// signed Seal session, and every plaintext is discarded with that session.
 import { useEffect, useRef, useState } from 'react';
-import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { SessionKey } from '@mysten/seal';
 import { normalizeSuiAddress as id } from '@mysten/sui/utils';
-import { linkedDevice } from '@/lib/device-services';
 import { Transaction } from '@mysten/sui/transactions';
+import { ReportingHelp } from "@/components/ReportingHelp";
+import { ReportingReadiness } from "@/components/ReportingReadiness";
+import { StreamRetentionPanel } from "@/components/StreamRetention";
+import { DataUsage } from "@/components/DataUsage";
+import { PageHeader } from '@/components/ui';
+import { AccessRecord, ArchiveView } from '@/components/ArchiveSearch';
+import { ShadowDocuments } from '@/components/ShadowDocuments';
+import { useFleetSelection } from "@/hooks/useFleetSelection";
+import { useFleetDataConfig } from "@/hooks/useFleetDataConfig";
+import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useDevices } from '@/hooks/useDevices';
 import { useFleetTransaction } from '@/hooks/useFleetTransaction';
+import { useFleetDataAdapter } from '@/hooks/useFleetDataAdapter';
+import { liveArchiveEntries } from "@/lib/stream-retention";
+import { fetchManagedBudget, fetchBudgets } from "@/lib/fleet-budget";
+import { linkedDevice } from '@/lib/device-services';
 import { readDeviceData, readFleetData, listFleetDeviceIds } from '@/lib/fleet-data';
-import { archiveDecryptor, fetchVerifiedArchive, readAnchorEntries, parseCompactHead, type Anchor, type Archive } from '@/lib/fleet-bulk';
-import { fetchBudgets } from '@/lib/fleet-budget';
+import { archiveDecryptor, fetchVerifiedArchive, readAnchorEntries, parseCompactHead, type Archive } from '@/lib/fleet-bulk';
 import { requireManifest, verifyDeployment } from '@/lib/deployment-manifest';
 import { SEAL_SETTINGS } from '@/lib/seal';
 import { WALRUS_AGGREGATOR } from '@/lib/constants';
-import { PageHeader } from '@/components/ui';
 import { recordAccess, type AccessEntry, type LogQuery } from '@/lib/archive-search';
-import { AccessRecord, ArchiveView } from '@/components/ArchiveSearch';
-import { FleetDataBrowser } from '@/components/FleetDataBrowser';
-import { ShadowDocuments } from '@/components/ShadowDocuments';
 import { shadowDocumentsView } from '@/lib/shadow-documents';
+import { textPreview, downloadName, exportBytes, type DataRow } from '@/lib/data-browser';
+import { KIND_LABEL, archiveId, formatBytes, pendingDiagnostics, uploadComplete, uploadList, type ArchiveEntry, type UploadItem, type UploadKind } from '@/lib/data-list';
 
 const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
+/** Devices whose recent archives are listed without choosing a device. */
+const LISTED_DEVICES=25;
+const card='rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
+const button='rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50';
 
 export default function FleetDataPage() {
   const DATA_CONFIG = useFleetDataConfig();
   const selection = useFleetSelection();
   const client=useCurrentClient(), wallet=useDAppKit(), account=useCurrentAccount();
   const {data:devices=[]}=useDevices(); const {mutateAsync:execute,isPending}=useFleetTransaction();
-  const [device,setDevice]=useState(''),[entries,setEntries]=useState<{index:number;anchor:Anchor}[]>([]);
-  const [archive,setArchive]=useState<Archive>(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  const files=useFleetDataAdapter();
+  // Filters
+  const [device,setDevice]=useState(''),[kind,setKind]=useState<''|UploadKind>(''),[search,setSearch]=useState('');
+  // Archives (logs, diagnostics, crash)
+  const [entries,setEntries]=useState<ArchiveEntry[]>([]),[counts,setCounts]=useState<Record<string,number>>({});
+  const [loading,setLoading]=useState(false),[loaded,setLoaded]=useState(false);
+  const [archive,setArchive]=useState<Archive>(),[opened,setOpened]=useState<ArchiveEntry>();
+  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   const [fleetDevices,setFleetDevices]=useState<string[]>([]),[cursor,setCursor]=useState<string|null>(null),[more,setMore]=useState(false);
   const [role,setRole]=useState<'owner'|'support'|'none'|'unknown'>('unknown'),[access,setAccess]=useState<AccessEntry[]>([]);
-  const [query,setQuery]=useState<LogQuery>(noQuery),[opened,setOpened]=useState<number>(),[anchorCount,setAnchorCount]=useState(0);
+  const [query,setQuery]=useState<LogQuery>(noQuery),[requested,setRequested]=useState<{device:string;atMs:number}[]>([]);
+  // Files (generic device data)
+  const [fileRows,setFileRows]=useState<DataRow[]>([]),[fileMore,setFileMore]=useState(false),[fileBusy,setFileBusy]=useState(false),[fileNote,setFileNote]=useState('');
+  const [openedFile,setOpenedFile]=useState<{item:UploadItem;bytes:Uint8Array;complete:boolean}>();
+  const [reader,setReader]=useState(''),[wholeDevice,setWholeDevice]=useState(false),[exportUrl,setExportUrl]=useState(''),[exportToken,setExportToken]=useState('');
   const session=useRef<SessionKey | undefined>(undefined), generation=useRef(0);
+  const filePlain=useRef<Uint8Array|undefined>(undefined), fileAbort=useRef<AbortController|undefined>(undefined), fileGeneration=useRef(0);
+
+  const nameOf=(d:string)=>devices.find(x=>id(x.objectId)===id(d))?.name ?? `Device …${d.slice(-6)}`;
+  function discardFile(){fileAbort.current?.abort();filePlain.current?.fill(0);filePlain.current=undefined;setOpenedFile(undefined);}
+  function close(){setArchive(undefined);setOpened(undefined);setQuery(noQuery);}
   // Discard the session with every plaintext derived from it, including a
   // search query that may hold copied log text. A pending read decrypted
   // under the discarded session no longer matches session.current.
-  function expire(){session.current=undefined;setArchive(undefined);setOpened(undefined);setQuery(noQuery);setMessage('Your secure viewing session expired. Open the archive again to continue.');}
-  useEffect(()=>{const linked=linkedDevice(new URLSearchParams(window.location.search).get('device'));if(linked)setDevice(linked);},[]);
-  useEffect(()=>{generation.current++;session.current=undefined;setArchive(undefined);setOpened(undefined);setQuery(noQuery);setEntries([]);setAnchorCount(0);setMessage('');setBusy(false);},[account?.address,device,client,DATA_CONFIG,selection.identity]);
+  function expire(){session.current=undefined;close();setMessage('Your secure viewing session expired. Open the archive again to continue.');}
+  useEffect(()=>{const linked=linkedDevice(new URLSearchParams(window.location.search).get('device'));if(linked)setDevice(id(linked));},[]);
+  useEffect(()=>{generation.current++;session.current=undefined;close();setEntries([]);setCounts({});setLoaded(false);setMessage('');setBusy(false);setRequested([]);},[account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
   // The access record and the signed session belong to one account.
   useEffect(()=>{setAccess([]);setRole('unknown');},[account?.address,client,DATA_CONFIG,selection.identity]);
   // Plaintext lives only as long as the signed five-minute Seal session.
@@ -63,7 +86,7 @@ export default function FleetDataPage() {
   },[account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     let live=true;setFleetDevices([]);setCursor(null);setMore(false);
-    if(DATA_CONFIG && account)void listFleetDeviceIds(client,DATA_CONFIG).then(page=>{if(live){setFleetDevices(page.devices);setCursor(page.cursor);setMore(page.hasNextPage);}}).catch(()=>{if(live)setMessage('Fleet index unavailable.');});
+    if(DATA_CONFIG && account)void listFleetDeviceIds(client,DATA_CONFIG).then(page=>{if(live){setFleetDevices(page.devices);setCursor(page.cursor);setMore(page.hasNextPage);if(!page.devices.length)setLoaded(true);}}).catch(()=>{if(live){setMessage('Fleet index unavailable.');setLoaded(true);}});
     return()=>{live=false;};
   },[account?.address,client,DATA_CONFIG,selection.identity]);
   async function loadMore(){
@@ -84,30 +107,39 @@ export default function FleetDataPage() {
     if(!fleet.support.some(a=>id(a)===id(account.address))) throw Error('This account has no archive read permission');
     return {kind:'support' as const};
   }
+  // Recent archives (the newest 32 per device) of the chosen device, or of the first listed devices.
+  const targets=device?[device]:fleetDevices.slice(0,LISTED_DEVICES);
   async function refresh() {
-    if(!DATA_CONFIG || !device)return;
-    const current=generation.current;
+    if(!DATA_CONFIG || !account || !targets.length)return;
+    const current=generation.current;setLoading(true);
     try {
       await authority();
-      const writer=await readDeviceData(client,DATA_CONFIG,device);
-      const count=Number(writer?.anchor_count ?? 0);
-      if(!Number.isSafeInteger(count)) throw Error('Archive index exceeds browser limits');
-      const start=Math.max(0,count-32),{entries:page}=await readAnchorEntries(client,DATA_CONFIG,device,start,32);
       const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
       const epoch=(await client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus.systemState()).committee.epoch;
-      const live=await liveArchiveEntries(client,DATA_CONFIG,device,page,epoch);
-      if(current===generation.current){setEntries(live.reverse());setAnchorCount(count);}
-    } catch {if(current===generation.current){setArchive(undefined);setEntries([]);setAnchorCount(0);setMessage('Archive index unavailable or permission revoked.');}}
+      const found:ArchiveEntry[]=[],count:Record<string,number>={};let failed=0;
+      for(let i=0;i<targets.length;i+=5) await Promise.all(targets.slice(i,i+5).map(async d=>{
+        try{
+          const writer=await readDeviceData(client,DATA_CONFIG,d);
+          const n=Number(writer?.anchor_count ?? 0);
+          if(!Number.isSafeInteger(n)) throw Error('Archive index exceeds browser limits');
+          count[d]=n;if(!n)return;
+          const {entries:page}=await readAnchorEntries(client,DATA_CONFIG,d,Math.max(0,n-32),32);
+          for(const e of await liveArchiveEntries(client,DATA_CONFIG,d,page,epoch))found.push({device:d,...e});
+        }catch{failed++;}
+      }));
+      if(current===generation.current){setEntries(found);setCounts(count);setMessage(failed?`Uploads from ${failed} device${failed===1?'':'s'} could not be read right now.`:'');}
+    } catch {if(current===generation.current){close();setEntries([]);setCounts({});setMessage(role==='none'?'':'Archive index unavailable or permission revoked.');}}
+    finally{if(current===generation.current){setLoading(false);setLoaded(true);}}
   }
-  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[device,account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
-  function note(index:number,kind:number,authority:'owner'|'support'|undefined,outcome:'opened'|'refused') {
+  const targetKey=targets.join(',');
+  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
+  function note(entry:ArchiveEntry,authority:'owner'|'support'|undefined,outcome:'opened'|'refused') {
     if(!account || !authority)return;
-    setAccess(log=>recordAccess(log,{atMs:Date.now(),account:account.address,authority,device,index,kind:(['logs','diagnostics','crash'] as const)[kind] ?? 'logs',outcome}));
+    setAccess(log=>recordAccess(log,{atMs:Date.now(),account:account.address,authority,device:entry.device,index:entry.index,kind:(['logs','diagnostics','crash'] as const)[Number(entry.anchor.kind)] ?? 'logs',outcome}));
   }
-  function close(){setArchive(undefined);setOpened(undefined);setQuery(noQuery);}
-  async function open(index:number,kind:number) {
+  async function open(entry:ArchiveEntry) {
     if(!DATA_CONFIG || !SEAL_SETTINGS || !account)return;
-    const current=generation.current;setBusy(true);close();setMessage('');
+    const current=generation.current;setBusy(true);close();discardFile();setMessage('');
     let allowed: Awaited<ReturnType<typeof authority>> | undefined;
     try {
       const manifest=requireManifest();await verifyDeployment(client);
@@ -126,23 +158,23 @@ export default function FleetDataPage() {
       const decrypt=await archiveDecryptor(client,DATA_CONFIG,SEAL_SETTINGS,reading,allowed);
       const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
       const storage=client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus;
-      const opened=await fetchVerifiedArchive(client,storage,DATA_CONFIG,device,index,WALRUS_AGGREGATOR,decrypt);
+      const result=await fetchVerifiedArchive(client,storage,DATA_CONFIG,entry.device,entry.index,WALRUS_AGGREGATOR,decrypt);
       await authority();
       if(current!==generation.current)return;
-      if(session.current!==reading || reading.isExpired()) {if(session.current===reading)expire();note(index,kind,allowed.kind,'refused');return;}
+      if(session.current!==reading || reading.isExpired()) {if(session.current===reading)expire();note(entry,allowed.kind,'refused');return;}
       if(wallet.stores.$connection.get().account?.address===account.address && wallet.stores.$currentNetwork.get()===manifest.network) {
-        setArchive(opened);setOpened(index);note(index,kind,allowed.kind,'opened');
-        if([3,4].includes(opened.schema) && opened.previous_head?.length){
-          const previous=parseCompactHead(new Uint8Array(opened.previous_head));
+        setArchive(result);setOpened(entry);note(entry,allowed.kind,'opened');
+        if([3,4].includes(result.schema) && result.previous_head?.length){
+          const previous=parseCompactHead(new Uint8Array(result.previous_head));
           const previousIndex=Number(previous.index);
           if(Number.isSafeInteger(previousIndex)) {
             const epoch=(await storage.systemState()).committee.epoch;
-            const live=await liveArchiveEntries(client,DATA_CONFIG,device,[{index:previousIndex,anchor:previous.anchor}],epoch);
-            if(current===generation.current && session.current===reading && !reading.isExpired())setEntries(old=>old.some(e=>e.index===previousIndex)?old:[...old,...live]);
+            const live=await liveArchiveEntries(client,DATA_CONFIG,entry.device,[{index:previousIndex,anchor:previous.anchor}],epoch);
+            if(current===generation.current && session.current===reading && !reading.isExpired())setEntries(old=>old.some(e=>e.device===entry.device&&e.index===previousIndex)?old:[...old,...live.map(e=>({device:entry.device,...e}))]);
           }
         }
       }
-    } catch {if(current===generation.current){note(index,kind,allowed?.kind,'refused');setMessage('Archive unavailable: identity, signature, policy, expiry, network or provider verification failed.');}}
+    } catch {if(current===generation.current){note(entry,allowed?.kind,'refused');setMessage('Archive unavailable: identity, signature, policy, expiry, network or provider verification failed.');}}
     finally{if(current===generation.current)setBusy(false);}
   }
   async function diagnostics() {
@@ -160,24 +192,136 @@ export default function FleetDataPage() {
           tx.object(DATA_CONFIG.fleetId),tx.object(writer.id),tx.object('0x6'),
         ]});
       }
-      await execute({transaction:tx, support: allowed.kind === 'support' ? { config: DATA_CONFIG, deviceId: device } : undefined});setMessage('Diagnostic request confirmed. The device will upload when online, within its emergency cadence and prepaid limits.');
+      await execute({transaction:tx, support: allowed.kind === 'support' ? { config: DATA_CONFIG, deviceId: device } : undefined});
+      setRequested(old=>[...old.filter(r=>r.device!==device),{device,atMs:Date.now()}]);
+      setMessage('Diagnostics requested. The bundle appears in this list once the device uploads it, usually within minutes while it is online.');
     } catch {setMessage('Diagnostic request unavailable or refused.');}
   }
-  return <div className="max-w-5xl space-y-4"><PageHeader title="Data" subtitle="Browse device files and logs, verify their contents and choose who can access them." /><DataUsage /><FleetDataBrowser /><h2 className="text-xl font-semibold">Logs and diagnostics</h2>
-    <ReportingHelp /><StreamRetentionPanel />
-    {!DATA_CONFIG ? <ReportingReadiness /> : <>
-      <label>Device <select className="border rounded p-2" value={device} onChange={e=>setDevice(e.target.value)}><option value="">Choose a device</option>{fleetDevices.map(device=><option key={device} value={device}>{devices.find(d=>id(d.objectId)===id(device))?.name ?? device}</option>)}</select></label>
-      {more && <button className="border rounded p-2 ml-3" onClick={()=>void loadMore()}>Load more devices</button>}
-      <button className="border rounded p-2 ml-3" disabled={!device || isPending || (role!=='owner' && role!=='support')} onClick={()=>void diagnostics()}>Request diagnostics</button>
-      {!SEAL_SETTINGS && <p>An administrator needs to set up the encryption service before you can open private archives.</p>}
-      <p data-testid="archive-role">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
-      {message && <p role="status">{message}</p>}
-      {entries.length>0 && (role==='owner' || role==='support') && <button className="border rounded p-2" disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(entries[0].index,entries[0].anchor.kind)}>Open current shadow documents</button>}
-      <ul>{entries.map(({index,anchor})=><li key={index} className="border-b p-3"><button disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(index,anchor.kind)} className="underline text-blue-700">{['Logs','Diagnostics','Crash'][anchor.kind]} · {new Date(Number(anchor.at_ms)).toLocaleString()}</button><span className="ml-3 text-sm">Availability is checked when you open this archive</span><details><summary>Storage details</summary><p>Originally purchased through storage period (Walrus epoch) {anchor.end_epoch}. Availability is verified when opened; this original period does not establish current renewal or availability.</p></details></li>)}</ul>
-      {DATA_CONFIG?.compactHistoryOrigin && <p className="text-sm">Older archive links appear as you open their newer archive. History reads verify at most 64 links from the current root; expired or missing predecessors are unavailable.</p>}
-      {archive && opened!==undefined && <ShadowDocuments view={shadowDocumentsView(archive,opened,anchorCount)} index={opened} />}
-      {archive && <ArchiveView archive={archive} index={opened} query={query} setQuery={setQuery} close={close} />}
-      {(role==='owner' || role==='support') && <AccessRecord entries={access} />}
+
+  // Files: one bounded metadata read per page; a few pages load automatically.
+  useEffect(()=>{fileGeneration.current++;discardFile();setFileRows([]);setFileMore(false);setFileNote('');setFileBusy(false);
+    if(files.configured && account)void loadFiles(6);
+    return()=>{fileGeneration.current++;fileAbort.current?.abort();filePlain.current?.fill(0);};
+  },[files.scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function loadFiles(pages:number){
+    const current=fileGeneration.current;setFileBusy(true);setFileNote('');
+    let got=0,more=true;
+    try{
+      for(let i=0;i<pages&&more&&got<20;i++){
+        const page=await files.adapter.page();if(current!==fileGeneration.current)return;
+        more=page.more;got+=page.rows.length;
+        if(page.rows.length)setFileRows(old=>{const seen=new Set(old.map(r=>`${r.device}/${r.batch}/${r.item}`));return [...old,...page.rows.filter(r=>!seen.has(`${r.device}/${r.batch}/${r.item}`))].slice(0,512);});
+      }
+      if(current===fileGeneration.current)setFileMore(more);
+    }catch(e){if(current===fileGeneration.current){setFileMore(false);setFileNote(`Some device files could not be listed: ${e instanceof Error?e.message:'unavailable'}.`);}}
+    finally{if(current===fileGeneration.current)setFileBusy(false);}
+  }
+  async function openFile(item:UploadItem){
+    if(!item.file)return;close();discardFile();setMessage('');
+    const current=fileGeneration.current,abort=new AbortController();fileAbort.current=abort;setBusy(true);
+    try{
+      const whole=item.file.value.chunks>1&&uploadComplete(item);
+      const bytes=whole?await files.adapter.upload(item.parts!,abort.signal):await files.adapter.open(item.file,abort.signal);
+      if(current!==fileGeneration.current||abort.signal.aborted){bytes.fill(0);return;}
+      filePlain.current=bytes;setOpenedFile({item,bytes,complete:whole||item.file.value.chunks===1});
+    }catch(e){if(current===fileGeneration.current&&!abort.signal.aborted)setMessage(`File unavailable: ${e instanceof Error?e.message:'verification failed'}.`);}
+    finally{if(current===fileGeneration.current)setBusy(false);}
+  }
+  function downloadFile(){if(!openedFile?.item.file)return;const blob=new Blob([Uint8Array.from(openedFile.bytes)],{type:'application/octet-stream'}),link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);link.download=downloadName(openedFile.item.file)+(openedFile.complete&&openedFile.item.file.value.chunks>1?'-complete':'');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}
+  async function shareFile(allowed:boolean){
+    const row=openedFile?.item.file;if(!row)return;
+    try{await files.adapter.grant(row.device,wholeDevice?undefined:row.value.stream,reader,allowed);setMessage(allowed?'Read access granted.':'Read access revoked. Anything already opened by that account stays with them.');}
+    catch(e){setMessage(e instanceof Error?e.message:'Sharing refused');}
+  }
+  async function exportFile(){
+    const row=openedFile?.item.file;if(!row||!openedFile)return;
+    try{await exportBytes(exportUrl,`${row.device}-${row.batch}-${row.item}-${downloadName(row)}`,openedFile.bytes,row.value.content_type,exportToken,new AbortController().signal);setMessage('Exported the verified file to your storage.');}
+    catch(e){setMessage(e instanceof Error?e.message:'Export failed');}
+  }
+
+  const canRead=role==='owner'||role==='support';
+  const items=uploadList(canRead?entries:[],fileRows,{device,kind,search},nameOf);
+  const waiting=pendingDiagnostics(requested,entries).filter(r=>!device||r.device===device);
+  const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
+  const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
+  const filtered=!!(device||kind||search.trim());
+  const preview=openedFile?.item.file?textPreview(openedFile.bytes,openedFile.item.file.value.content_type):undefined;
+
+  return <div className="space-y-4">
+    <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Everything is encrypted; opening an item verifies the device's signature and decrypts it in this browser." />
+    {!DATA_CONFIG ? <ReportingReadiness /> : !account ? <p className={card}>Connect a wallet to see this fleet&apos;s uploads.</p> : <>
+      <section className={`${card} flex flex-wrap items-end gap-3`} aria-label="Upload filters">
+        <label className="text-sm">Device <select className="ml-1 rounded border px-2 py-1" value={device} onChange={e=>setDevice(e.target.value)}><option value="">All devices</option>{deviceOptions.map(d=><option key={d} value={d}>{nameOf(d)}</option>)}</select></label>
+        {more && <button className={button} onClick={()=>void loadMore()}>Load more devices</button>}
+        <label className="text-sm">Type <select className="ml-1 rounded border px-2 py-1" value={kind} onChange={e=>setKind(e.target.value as ''|UploadKind)}><option value="">All types</option><option value="logs">Logs</option><option value="diagnostics">Diagnostics</option><option value="crash">Crash reports</option><option value="file">Files</option></select></label>
+        <input aria-label="Filter uploads" placeholder="Filter by device, type or file name" className="min-w-[16rem] flex-1 rounded border px-2 py-1 text-sm" maxLength={256} value={search} onChange={e=>setSearch(e.target.value)} />
+        <span className="ml-auto flex flex-col items-end gap-1">
+          <button className={button} disabled={!device || isPending || !canRead} onClick={()=>void diagnostics()}>Request diagnostics</button>
+          {!device && canRead && <span className="text-xs text-slate-500">Choose a device to request diagnostics.</span>}
+        </span>
+      </section>
+      {message && <p role="status" className="text-sm">{message}</p>}
+      {!SEAL_SETTINGS && <p className="text-sm">An administrator needs to set up the encryption service before you can open private archives.</p>}
+      {device && latest && canRead && <button className={button} disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(latest)}>Open current shadow documents</button>}
+      <section className={card} aria-label="Uploads">
+        {(loading || fileBusy) && !items.length && <p role="status" className="text-sm text-slate-600">Loading uploads…</p>}
+        <ul className="divide-y divide-slate-100">
+          {waiting.map(r=><li key={`waiting-${r.device}`} className="flex flex-wrap items-center gap-3 py-2 text-sm text-slate-600"><span className="w-40 truncate font-medium">{nameOf(r.device)}</span><span className="w-28">Diagnostics</span><span>Requested {new Date(r.atMs).toLocaleTimeString()} · waiting for the device to upload…</span></li>)}
+          {items.map(item=><li key={item.id} className="py-2">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="w-40 truncate font-medium" title={item.device}>{nameOf(item.device)}</span>
+              <span className="w-28">{KIND_LABEL[item.kind]}</span>
+              <span className="w-48 text-slate-600">{item.atMs?new Date(item.atMs).toLocaleString():'Time unavailable'}</span>
+              <span className="flex-1 truncate text-slate-600">{item.file?`${item.file.value.key || item.file.value.stream} · ${formatBytes(item.file.value.total_size)}${item.file.value.chunks>1&&!uploadComplete(item)?` · ${item.parts!.length} of ${item.file.value.chunks} parts loaded`:''}`:''}</span>
+              <button className={button} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${item.atMs?new Date(item.atMs).toLocaleString():''}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>
+            </div>
+            {item.archive && <details className="mt-1 text-xs text-slate-500"><summary>Storage details</summary><p>Originally purchased through storage period (Walrus epoch) {item.archive.anchor.end_epoch}. Availability is verified when opened; this original period does not establish current renewal or availability.</p></details>}
+            {item.archive && opened && archiveId(opened)===item.id && archive && <div className="mt-3 space-y-3 rounded-lg bg-slate-50 p-3">
+              <ShadowDocuments view={shadowDocumentsView(archive,opened.index,counts[opened.device] ?? 0)} index={opened.index} />
+              <ArchiveView archive={archive} index={opened.index} query={query} setQuery={setQuery} close={close} />
+            </div>}
+            {openedFile && openedFile.item.id===item.id && <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3 text-sm" aria-label="Verified data">
+              <p>Verified {openedFile.complete?'file':'part'} · {formatBytes(openedFile.bytes.length)} · {openedFile.item.file!.value.content_type}</p>
+              {preview!==undefined?<pre className="max-h-96 overflow-auto whitespace-pre-wrap" data-testid="data-preview">{preview}</pre>:<p>No preview for this file type or size. Download it instead.</p>}
+              <div className="flex gap-2"><button className={button} onClick={downloadFile}>Download</button><button className={button} onClick={discardFile}>Close and discard</button></div>
+              <details><summary className="cursor-pointer">Share or export</summary><div className="mt-2 space-y-3">
+                {files.owner && <fieldset className="space-y-1"><legend className="font-medium">Share with another account</legend>
+                  <label>Account address <input className="ml-1 rounded border px-2 py-1" value={reader} maxLength={66} onChange={e=>setReader(e.target.value)} /></label>
+                  <label className="ml-3"><input type="checkbox" checked={wholeDevice} onChange={e=>setWholeDevice(e.target.checked)} /> Everything from this device</label>
+                  <p className="text-xs">{wholeDevice?'Access to all of this device’s files':`Access to the “${openedFile.item.file!.value.stream}” stream`}. Revoking can&apos;t recall anything already opened.</p>
+                  <button className={button} onClick={()=>void shareFile(true)}>Grant access</button> <button className={button} onClick={()=>void shareFile(false)}>Revoke access</button>
+                </fieldset>}
+                <fieldset className="space-y-1"><legend className="font-medium">Export to your storage</legend>
+                  <p className="text-xs">Sends the verified file with an HTTPS PUT to a presigned S3-compatible or HTTP URL (CORS must allow this site). Credentials stay in this tab&apos;s memory only.</p>
+                  <label>Upload URL <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportUrl} onChange={e=>setExportUrl(e.target.value)} /></label>
+                  <label className="ml-3">Bearer token (optional) <input type="password" autoComplete="off" className="ml-1 rounded border px-2 py-1" value={exportToken} onChange={e=>setExportToken(e.target.value)} /></label>
+                  <button className={button} disabled={!exportUrl} onClick={()=>void exportFile()}>Export</button>
+                </fieldset>
+              </div></details>
+            </div>}
+          </li>)}
+        </ul>
+        {!items.length && !waiting.length && !loading && !fileBusy && loaded && <p className="text-sm text-slate-600">
+          {filtered ? 'No uploads match these filters.' : role==='none' ? 'No files shared with this account yet.' : 'No uploads yet. Devices upload logs on their schedule once reporting is set up; use Request diagnostics to ask a device for a bundle now.'}
+        </p>}
+        {fileNote && <p className="mt-2 text-xs text-slate-500">{fileNote}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          {fileMore && <button className={button} disabled={fileBusy} onClick={()=>void loadFiles(4)}>{fileBusy?'Loading…':'Load older files'}</button>}
+          {!device && fleetDevices.length>LISTED_DEVICES && <span>Logs and diagnostics are listed for the first {LISTED_DEVICES} devices; choose a device to see any other.</span>}
+          <span>Up to 32 recent logs and diagnostics per device are listed.</span>
+        </div>
+      </section>
+      <p data-testid="archive-role" className="text-xs text-slate-500">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
+      <section className="space-y-2">
+        <details className={card}><summary className="cursor-pointer text-sm font-medium">Storage usage this month</summary><DataUsage /></details>
+        <details className={card}><summary className="cursor-pointer text-sm font-medium">How long uploads are kept</summary><StreamRetentionPanel /></details>
+        <details className={card}><summary className="cursor-pointer text-sm font-medium">Setting up device logs</summary><ReportingHelp /></details>
+        {canRead && <details className={card}><summary className="cursor-pointer text-sm font-medium">Who opened data in this session</summary>
+          <AccessRecord entries={access} />
+          {DATA_CONFIG?.compactHistoryOrigin && <p className="mt-2 text-xs">Older archive links appear as you open their newer archive. History reads verify at most 64 links from the current root; expired or missing predecessors are unavailable.</p>}
+        </details>}
+      </section>
     </>}
   </div>;
 }

@@ -67,3 +67,4 @@ export const DataUsage = () => null;
 
 // Generic browsing has its own real-browser harness; isolate archive sessions here.
 export const FleetDataBrowser = () => null;
+export const useFleetDataAdapter = () => ({ adapter: { page: async () => ({ rows: [], more: false }) }, owner: false, scope: "fixture", devices: [], configured: true });

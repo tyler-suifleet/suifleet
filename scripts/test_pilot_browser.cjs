@@ -26,12 +26,12 @@ const {build}=appRequire('esbuild'),{chromium}=appRequire('playwright'),{normali
    const initial=performance.now()-start;
    await page.evaluate(()=>window.pilotAcceptance.fail(true));
    await page.getByRole('button',{name:'Load more devices'}).click();await page.getByRole('status').filter({hasText:'Fleet index page unavailable.'}).waitFor();
-   assert.equal(await page.locator('select option').count(),101,'outage must not fabricate more devices');
+   assert.equal(await page.locator('select').first().locator('option').count(),101,'outage must not fabricate more devices');
    await page.evaluate(()=>window.pilotAcceptance.fail(false));
    const moreStart=performance.now();await page.getByRole('button',{name:'Load more devices'}).click();
    await page.waitForFunction(()=>document.querySelector('select')?.options.length===129);
    assert.equal(await page.getByRole('button',{name:'Load more devices'}).count(),0);
-   assert.equal(new Set(await page.locator('select option').evaluateAll(options=>options.map(o=>o.value))).size,129);
+   assert.equal(new Set(await page.locator('select').first().locator('option').evaluateAll(options=>options.map(o=>o.value))).size,129);
    const metrics=(await cdp.send('Performance.getMetrics')).metrics;
    timings.push({initial_ms:initial,page_recovery_ms:performance.now()-moreStart,js_heap_used_bytes:metrics.find(m=>m.name==='JSHeapUsedSize').value,dom_nodes:metrics.find(m=>m.name==='Nodes').value});
   }
