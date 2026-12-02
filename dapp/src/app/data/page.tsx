@@ -3,7 +3,7 @@
 // diagnostics, crash reports and files. Items stay encrypted until opened;
 // opening verifies the device signature and decrypts under a five-minute
 // signed Seal session, and every plaintext is discarded with that session.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useCurrentClient, useDAppKit } from "@mysten/dapp-kit-react";
 import { SessionKey } from '@mysten/seal';
 import { normalizeSuiAddress as id } from '@mysten/sui/utils';
@@ -39,6 +39,13 @@ const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 const LISTED_DEVICES=25;
 const card='rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
 const button='rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50';
+
+/** Collapsed panel whose content (and its chain reads) mounts only once opened:
+ * every read shares the tab's paced request budget with the upload list. */
+function Lazy({summary,children}:{summary:string;children:ReactNode}) {
+  const [shown,setShown]=useState(false);
+  return <details className={card} onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)setShown(true);}}><summary className="cursor-pointer text-sm font-medium">{summary}</summary>{shown&&children}</details>;
+}
 
 export default function FleetDataPage() {
   const DATA_CONFIG = useFleetDataConfig();
@@ -112,10 +119,10 @@ export default function FleetDataPage() {
   // Recent archives (the newest 32 per device) of the chosen device, or of the first listed devices.
   const targets=device?[device]:fleetDevices.slice(0,LISTED_DEVICES);
   async function refresh() {
-    if(!DATA_CONFIG || !account || !targets.length)return;
+    // The index is public; the role check above gates showing it, so it is not repeated per refresh.
+    if(!DATA_CONFIG || !account || !targets.length || (role!=='owner' && role!=='support'))return;
     const current=generation.current;setLoading(true);
     try {
-      await authority();
       const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
       const epoch=(await client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus.systemState()).committee.epoch;
       const found:ArchiveEntry[]=[],count:Record<string,number>={};let failed=0;
@@ -130,11 +137,12 @@ export default function FleetDataPage() {
         }catch{failed++;}
       }));
       if(current===generation.current){setEntries(found);setCounts(count);setMessage(failed?`Uploads from ${failed} device${failed===1?'':'s'} could not be read right now.`:'');}
-    } catch {if(current===generation.current){close();setEntries([]);setCounts({});setMessage(role==='none'?'':'Archive index unavailable or permission revoked.');}}
+    } catch {if(current===generation.current){close();setEntries([]);setCounts({});setMessage('Archive index unavailable.');}}
     finally{if(current===generation.current){setLoading(false);setLoaded(true);}}
   }
   const targetKey=targets.join(',');
-  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,account?.address,client,DATA_CONFIG,selection.identity,fleetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,role,account?.address,client,DATA_CONFIG,selection.identity]);
+  useEffect(()=>{if(role==='none')setLoaded(true);},[role]); // eslint-disable-line react-hooks/exhaustive-deps
   function note(entry:ArchiveEntry,authority:'owner'|'support'|undefined,outcome:'opened'|'refused') {
     if(!account || !authority)return;
     setAccess(log=>recordAccess(log,{atMs:Date.now(),account:account.address,authority,device:entry.device,index:entry.index,kind:(['logs','diagnostics','crash'] as const)[Number(entry.anchor.kind)] ?? 'logs',outcome}));
@@ -202,9 +210,14 @@ export default function FleetDataPage() {
 
   // Files: one bounded metadata read per page; a few pages load automatically.
   useEffect(()=>{fileGeneration.current++;discardFile();setFileRows([]);setFileMore(false);setFileNote('');setFileBusy(false);
-    if(files.configured && account)void loadFiles(6);
     return()=>{fileGeneration.current++;fileAbort.current?.abort();filePlain.current?.fill(0);};
   },[files.scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Start listing files once logs/diagnostics have loaded: all reads share one paced budget.
+  const filesStarted=useRef('');
+  useEffect(()=>{
+    if(!files.configured || !account || !loaded || filesStarted.current===files.scope)return;
+    filesStarted.current=files.scope;void loadFiles(6);
+  },[files.scope,loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   async function loadFiles(pages:number){
     const current=fileGeneration.current;setFileBusy(true);setFileNote('');
     let got=0,more=true;
@@ -316,9 +329,9 @@ export default function FleetDataPage() {
       </section>
       <p data-testid="archive-role" className="text-xs text-slate-500">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
       <section className="space-y-2">
-        <details className={card}><summary className="cursor-pointer text-sm font-medium">Storage usage this month</summary><DataUsage /></details>
-        <details className={card}><summary className="cursor-pointer text-sm font-medium">How long uploads are kept</summary><StreamRetentionPanel /></details>
-        <details className={card}><summary className="cursor-pointer text-sm font-medium">Setting up device logs</summary><ReportingHelp /></details>
+        <Lazy summary="Storage usage this month"><DataUsage /></Lazy>
+        <Lazy summary="How long uploads are kept"><StreamRetentionPanel /></Lazy>
+        <Lazy summary="Setting up device logs"><ReportingHelp /></Lazy>
         {canRead && <details className={card}><summary className="cursor-pointer text-sm font-medium">Who opened data in this session</summary>
           <AccessRecord entries={access} />
           {DATA_CONFIG?.compactHistoryOrigin && <p className="mt-2 text-xs">Older archive links appear as you open their newer archive. History reads verify at most 64 links from the current root; expired or missing predecessors are unavailable.</p>}
