@@ -63,6 +63,8 @@ export default function FleetDataPage() {
   const session=useRef<SessionKey | undefined>(undefined), generation=useRef(0);
   const filePlain=useRef<Uint8Array|undefined>(undefined), fileAbort=useRef<AbortController|undefined>(undefined), fileGeneration=useRef(0);
 
+  // Archive authority depends on the selected fleet, which loads after the account.
+  const fleetKey=`${selection.fleet?.id}:${selection.fleet?.administrator}:${selection.fleet?.budgetId}`;
   const nameOf=(d:string)=>devices.find(x=>id(x.objectId)===id(d))?.name ?? `Device …${d.slice(-6)}`;
   function discardFile(){fileAbort.current?.abort();filePlain.current?.fill(0);filePlain.current=undefined;setOpenedFile(undefined);}
   function close(){setArchive(undefined);setOpened(undefined);setQuery(noQuery);}
@@ -83,7 +85,7 @@ export default function FleetDataPage() {
     let live=true;
     if(DATA_CONFIG && account)void authority().then(a=>{if(live)setRole(a.kind);}).catch(()=>{if(live)setRole('none');});
     return()=>{live=false;};
-  },[account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[account?.address,client,DATA_CONFIG,selection.identity,fleetKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     let live=true;setFleetDevices([]);setCursor(null);setMore(false);
     if(DATA_CONFIG && account)void listFleetDeviceIds(client,DATA_CONFIG).then(page=>{if(live){setFleetDevices(page.devices);setCursor(page.cursor);setMore(page.hasNextPage);if(!page.devices.length)setLoaded(true);}}).catch(()=>{if(live){setMessage('Fleet index unavailable.');setLoaded(true);}});
@@ -132,7 +134,7 @@ export default function FleetDataPage() {
     finally{if(current===generation.current){setLoading(false);setLoaded(true);}}
   }
   const targetKey=targets.join(',');
-  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,account?.address,client,DATA_CONFIG,selection.identity]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),60_000);return ()=>clearInterval(timer);},[targetKey,account?.address,client,DATA_CONFIG,selection.identity,fleetKey]); // eslint-disable-line react-hooks/exhaustive-deps
   function note(entry:ArchiveEntry,authority:'owner'|'support'|undefined,outcome:'opened'|'refused') {
     if(!account || !authority)return;
     setAccess(log=>recordAccess(log,{atMs:Date.now(),account:account.address,authority,device:entry.device,index:entry.index,kind:(['logs','diagnostics','crash'] as const)[Number(entry.anchor.kind)] ?? 'logs',outcome}));
