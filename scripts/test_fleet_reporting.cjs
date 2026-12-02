@@ -11,6 +11,8 @@ process.env.NEXT_PUBLIC_DEPLOYMENT_MANIFEST=JSON.stringify(manifest);
 process.env.NEXT_PUBLIC_FLEET_STORAGE_PACKAGE=id('0x999');
 const release={packageId:id('0x81'),upgradeCapId:id('0x82'),storagePackageId:id('0x51'),storageUpgradeCapId:id('0x52')};
 process.env.NEXT_PUBLIC_FLEET_REPORTING_RELEASE=JSON.stringify(release);
+const keyServers=[id('0x5e1'),id('0x5e2')], sealPackage=id('0x5ea1');
+process.env.NEXT_PUBLIC_SEAL_KEY_SERVERS=JSON.stringify(keyServers.map(objectId=>({objectId,weight:1})));process.env.NEXT_PUBLIC_SEAL_THRESHOLD='2';
 const load=loader(), reporting=load('lib/fleet-reporting.ts'), data=load('lib/fleet-data.ts'), budget=load('lib/fleet-budget.ts'), protocol=load('lib/fleet-protocol.ts'), {UpgradeCapBcs}=load('lib/move-bcs.ts');
 const fleet=n=>({id:id(`0xf${n}`),customerId:id(`0xc${n}`),budgetId:id(`0xb${n}`),devices:[id(`0xd${n}`)],administrator:true});
 const configs=[1,2].map(n=>({schema:1,chainIdentifier:manifest.chain_identifier,registryId:manifest.shared_objects.registry.id,
@@ -24,6 +26,7 @@ function fixture(options={}) {
  }
  pkg(release.packageId,'fleet_data',['FleetData','DeviceData','DeviceKey','CompactHeadKey','StreamRetentionKey','LocatorKey'],release.upgradeCapId);
  pkg(release.storagePackageId,'fleet_storage',['FleetStorage','RetentionKey'],release.storageUpgradeCapId);
+ for(const k of keyServers) objects.set(k,{object:{objectId:k,type:`${options.foreignKeyServer&&k===keyServers[1]?id('0x5eb'):sealPackage}::key_server::KeyServer`}});
  const limits={float_cap:'1',period_ms:'86400000',period_allowance:'1',max_draws_per_period:'1',min_draw_interval_ms:'0'};
  for(const [i,c] of configs.entries()) {
   const n=i+1;
@@ -110,6 +113,17 @@ function fixture(options={}) {
  assert(settings.includes(`writer_id = "${id('0x601')}"`));
  assert(settings.includes(`[fleet_data.managed]\ncustomer_id = "${fleet(1).customerId}"\nfleet_id = "${fleet(1).id}"`));
  assert(!settings.includes('keypair_path'));assert(!settings.includes('[runtime]'));
+ // Logs/diagnostics archives and confidential delivery: without them a device never answers a diagnostics request.
+ const recipe=fs.readFileSync('suifleet-edge/meta-suifleet/recipes-edge/suifleet-walrus-codec/suifleet-walrus-codec_1.0.bb','utf8');
+ assert.equal(reporting.DEVICE_CODEC_SHA256,recipe.match(/SUIFLEET_CODEC_SHA256\[walrus-device-codec\.cjs\] = "([0-9a-f]{64})"/)[1],'console codec digest matches the image recipe');
+ assert.match(settings,/\n\[logs\]\ninterval_seconds = 60\n/);
+ const archives=settings.split('[fleet_data.archives]\n')[1].split('\n\n')[0];
+ assert(archives.includes(`storage_package = "${release.storagePackageId}"`)&&archives.includes(`storage_type_origin = "${release.storagePackageId}"`));
+ assert(archives.includes(`system_id = "${id(budget.PINNED_WALRUS.testnet.system)}"`)&&archives.includes(`walrus_package = "${id(budget.PINNED_WALRUS.testnet.walrusPackage)}"`));
+ assert(archives.includes(`key_server_package = "${sealPackage}"`)&&archives.includes('threshold = 2')&&archives.includes(`codec_sha256 = "${reporting.DEVICE_CODEC_SHA256}"`));
+ assert(archives.includes(`key_servers = [{ object_id = "${keyServers[0]}", weight = 1 }, { object_id = "${keyServers[1]}", weight = 1 }]`));
+ assert.match(settings,/\[seal\]\nmode = "optional"\nkey_server_package = "0x0+5ea1"\n/);assert.match(settings,/min_threshold = 2\n$/);
+ await assert.rejects(()=>reporting.reportingClientSettings(fixture({foreignKeyServer:true}),fleet(1),fleet(1).devices[0]),/key servers are misconfigured/);
  await assert.rejects(()=>reporting.reportingClientSettings(fixture({missingWriter:true}),fleet(1),fleet(1).devices[0]),/Enroll device/);
  console.log('PASS: archive extension panel uses verified release/legacy packages and refuses missing/mismatched storage; two dynamic fleets; spoofed locator, cross-budget data/storage, wrong origin, stale release, RPC failure and read-only authority rejected; atomic capability-loan builder and retry recovery');
 })().catch(e=>{console.error(e);process.exit(1)});
