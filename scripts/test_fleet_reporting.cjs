@@ -58,6 +58,8 @@ function fixture(options={}) {
  assert.equal(load('lib/retention.ts').retentionOrigin(selectedStorage.config),release.storagePackageId);
  await assert.rejects(()=>reporting.resolveFleetStorageRelease(fixture({rpcError:true}),fleet(1)));
  const legacyStorage=await reporting.resolveFleetStorageRelease(fixture({absent:true}),fleet(1));assert.equal(legacyStorage.config.packageId,id('0x999'));
+ // A fleet without reporting must create storage through reporting setup, never on the legacy package.
+ assert.equal(legacyStorage.setupRequired,true); assert.equal(selectedStorage.setupRequired,undefined);
  // Render the actual panel with controlled hooks, then execute its extension action.
  // This catches regressions where the writer bypasses verified storage discovery.
  async function panelExtension(config, resolved, storageId) {

@@ -103,7 +103,9 @@ export async function resolveFleetStorageRelease(client: SuiGrpcClient, fleet: N
   const release = reportingRelease();
   if (!release) return legacy;
   const reporting = await resolveFleetReporting(client, fleet, release);
-  if (!reporting || reporting.packageId !== release.packageId) return legacy;
+  // A fleet without reporting must create its storage through reporting setup, on the current release.
+  if (!reporting) return { ...legacy, setupRequired: true };
+  if (reporting.packageId !== release.packageId) return legacy;
   const origins = await releaseOrigins(client, release);
   const resolved = storageConfig(MANIFEST?.network, release.storagePackageId);
   if (!resolved.config) return { ...resolved, storageId: undefined as string | undefined };

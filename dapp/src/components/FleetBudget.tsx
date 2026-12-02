@@ -332,7 +332,7 @@ const MIB = 1024 * 1024;
  */
 export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint }) {
   const account = useCurrentAccount(), client = useCurrentClient();
-  const { budget, storage, config, reason } = useFleetStorage();
+  const { budget, storage, config, reason, setupRequired } = useFleetStorage();
   const dataConfig = useFleetDataConfig();
   const walrusState = useWalrusState(config);
   const { submit, message, error, pending } = useSubmit();
@@ -364,7 +364,10 @@ export function StoragePanel({ suggestedWalFrost }: { suggestedWalFrost?: bigint
   }
   const alerts = storage ? storageAlerts(storage, walrusState.data?.epoch) : [];
   return <div className="space-y-3 text-xs">
-    {!storage && <div className="space-y-2">
+    {!storage && setupRequired && <div className="space-y-2" role="status">
+      <p>This fleet's storage budget is created when you set up device reporting. Open <a className="underline" href="/settings/">Fleet settings</a> and choose Set up fleet reporting, then fund storage here.</p>
+    </div>}
+    {!storage && !setupRequired && <div className="space-y-2">
       <p>No storage budget yet. Create one to prepay software and device-data uploads. Devices cannot delete paid uploads or shorten their storage period.</p>
       <p>Each device may upload up to {(Number(DEFAULT_QUOTA.encodedBytesPerPeriod) / MIB).toFixed(0)} MiB encoded in {DEFAULT_QUOTA.uploadsPerPeriod.toString()} uploads per day, at most {(Number(DEFAULT_QUOTA.maxBlobSize) / MIB).toFixed(0)} MiB per blob and {wal(DEFAULT_QUOTA.writeFeesPerPeriod)} in write fees.</p>
       <button type="button" className="bg-blue-600 text-white rounded px-2 py-1 disabled:opacity-40" disabled={pending} onClick={() => void submit(() => buildCreateStorageTx(config, budget.id, budget.capId, DEFAULT_QUOTA))}>Create storage budget</button>
