@@ -38,12 +38,13 @@ const { appRequire } = require("./frontend_test_utils.cjs");
 const React = appRequire("react");
 const { renderToStaticMarkup } = appRequire("react-dom/server");
 let reports = {};
+let alerts = { status: "ok", items: [] };
 let devices = [{ objectId: "a", name: "Never reported", ownerCapId: "cap" }];
 const Dashboard = loader({
   // Wallet/query behavior is covered by test_second_person.cjs. Keep this
   // dashboard wiring test independent of those providers, like its fleet hooks.
-  "@/components/SecondPersonApprovals": {
-    SecondPersonApprovals: () => React.createElement("section", { "aria-label": "Pending approvals" }),
+  "@/components/ApprovalsNotice": {
+    ApprovalsNotice: () => React.createElement("section", { "aria-label": "Pending approvals" }),
   },
   "@/hooks/useDevices": { useDevices: () => ({ data: devices }) },
   "@/hooks/useDeployments": { useDeployments: () => ({ data: [
@@ -52,8 +53,7 @@ const Dashboard = loader({
   ] }) },
   "@/hooks/useGroups": { useGroups: () => ({ data: [] }) },
   "@/hooks/useFleetHealth": { useFleetHealth: ids => ({ data: Object.fromEntries(ids.filter(id => reports[id]).map(id => [id, reports[id]])) }), useNow: () => 100 },
-  "@/hooks/useFleetAlerts": { useFleetAlerts: () => ({ status: "available", items: [] }) },
-  "@/lib/alerts": { historicalFailures: () => 0 },
+  "@/hooks/useFleetAlerts": { useFleetAlerts: () => alerts },
   "@/lib/device-services": { deviceHref: () => "/devices" },
   "@/components/ui": {
     PageHeader: () => null, StatusDot: () => null,
@@ -66,7 +66,8 @@ assert.match(markup, /aria-label="Pending approvals"/);
 assert.match(markup, /Registered devices/);
 assert.match(markup, /Health not reported/);
 assert.doesNotMatch(markup, /Devices \(healthy/);
-assert.match(markup, /Active deployments<\/p><p[^>]*>1<\/p>/);
+assert.match(markup, /Updates in progress<\/p><p[^>]*>1<\/p>/);
+assert.doesNotMatch(markup, /New here|Needs attention|Active incidents/, 'no onboarding banner, and no incident box when nothing needs attention');
 assert.match(markup, /1 paused;/);
 reports = { a: health("healthy") };
 markup = renderToStaticMarkup(React.createElement(Dashboard));
@@ -79,4 +80,9 @@ assert.match(markup, /Devices \(healthy \/ total\)/);
 assert.match(markup, /1 \/ 1/);
 assert.doesNotMatch(markup, /Health not reported/);
 console.log("PASS: managed fleet health is requested without an owner capability");
+alerts = { status: "ok", items: [{ key: "k", severity: "critical", deviceId: "a", deviceName: "gw-1", message: "Update failed", action: "Send a newer update." }] };
+markup = renderToStaticMarkup(React.createElement(Dashboard));
+assert.match(markup, /Needs attention/); assert.match(markup, /gw-1/); assert.match(markup, /Send a newer update\./);
+alerts = { status: "unavailable", reason: "x", items: [] };
+assert.doesNotMatch(renderToStaticMarkup(React.createElement(Dashboard)), /Needs attention|unavailable/);
 console.log("PASS: actual dashboard renders registered/unreported, healthy/total and one admitting + one paused deployment");

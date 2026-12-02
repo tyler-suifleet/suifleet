@@ -5,9 +5,8 @@ import { useDeployments } from "@/hooks/useDeployments";
 import { useGroups } from "@/hooks/useGroups";
 import { useFleetHealth, useNow } from "@/hooks/useFleetHealth";
 import { useFleetAlerts } from "@/hooks/useFleetAlerts";
-import { historicalFailures } from "@/lib/alerts";
 import { deviceHref } from "@/lib/device-services";
-import { SecondPersonApprovals } from "@/components/SecondPersonApprovals";
+import { ApprovalsNotice } from "@/components/ApprovalsNotice";
 import Link from "next/link";
 import { deviceHealthTile, deploymentTile } from "@/lib/dashboard-stats";
 import { PageHeader, Section, StatusDot } from "@/components/ui";
@@ -21,58 +20,45 @@ export default function DashboardPage() {
   const now = useNow(5_000);
   const admissionTile = deploymentTile(deployments, now);
   const alerts = useFleetAlerts();
-  const failedResults = historicalFailures(deployments);
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <PageHeader title="Dashboard" subtitle="Your fleet at a glance. Health reflects the latest received device report; it is not a live connection test." />
-      <Link href="/get-started" className="inline-flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800 hover:bg-blue-100">New here? Sign in and register your first device</Link>
-
-      <SecondPersonApprovals />
+      <PageHeader title="Dashboard" subtitle="Your fleet at a glance, from each device's latest report." />
+      <ApprovalsNotice />
       {/* Stat cards */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
         <StatCard label={healthTile.label} value={dl ? "—" : healthTile.value} hint={dl ? undefined : healthTile.hint} href="/devices" />
         <StatCard label="Device groups" value={gl ? "—" : groups.length} href="/devices" />
-        <StatCard label="Updates" value={depl ? "—" : deployments.length} href="/updates" />
-        <StatCard label="Active deployments" value={depl ? "—" : admissionTile.active} hint={depl ? undefined : admissionTile.hint} href="/updates" />
+        <StatCard label="Updates sent" value={depl ? "—" : deployments.length} href="/updates" />
+        <StatCard label="Updates in progress" value={depl ? "—" : admissionTile.active} hint={depl ? undefined : admissionTile.hint} href="/updates" />
       </div>
 
-      {/* Active incidents (SF-020): derived in this browser from verified telemetry and receipts.
-          Device health above is current; failed results recovered later (SF-098) remain only in deployment history. */}
-      <Section title="Active incidents">
-        {alerts.status === "unavailable" ? (
-          <p className="text-sm text-gray-400">Alerts unavailable: {alerts.reason}. Check the fleet configuration and chain connection.</p>
-        ) : alerts.items.length === 0 ? (
-          <p className="text-sm text-gray-500">No active incidents for your devices.</p>
-        ) : (
-          <ul className="divide-y divide-gray-100 text-sm">
-            {alerts.items.slice(0, 20).map((a) => (
-              <li key={a.key} className="py-2">
-                <span className={`mr-2 rounded px-1.5 py-0.5 text-xs font-medium ${a.severity === "critical" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
-                  {a.severity}
-                </span>
-                <Link href={`${deviceHref("/devices/", a.deviceId)}#services`} className="font-medium hover:underline">{a.deviceName}</Link>
-                <span className="text-gray-600"> — {a.message}</span>
-                <p className="text-xs text-gray-400 mt-0.5">{a.action}</p>
+      {/* Devices that need attention (SF-020), derived in this browser from verified reports and update
+          results. Shown only when there is something to do; device health is in the cards above. */}
+      {alerts.status === "ok" && alerts.items.length > 0 && (
+        <section aria-label="Needs attention" className="rounded-xl border border-amber-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900">Needs attention <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{alerts.items.length}</span></h2>
+          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+            {alerts.items.slice(0, 5).map((a) => (
+              <li key={a.key} className="flex items-start gap-3 py-2.5">
+                <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.severity === "critical" ? "bg-red-500" : "bg-amber-500"}`} />
+                <div className="min-w-0">
+                  <p><Link href={`${deviceHref("/devices/", a.deviceId)}#services`} className="font-medium text-slate-900 hover:underline">{a.deviceName}</Link><span className="text-slate-600"> — {a.message}</span></p>
+                  <p className="mt-0.5 text-xs text-slate-500">{a.action}</p>
+                </div>
               </li>
             ))}
-            {alerts.items.length > 20 && <li className="py-2 text-xs text-gray-400">{alerts.items.length - 20} more (open a device on the Devices page to see its alerts)</li>}
           </ul>
-        )}
-        <p className="mt-2 text-xs text-gray-400">
-          Based on verified device reports and update results. A failed update stays an active incident until the device confirms that a newer update is running.
-          {!depl && failedResults > 0 && (
-            <> Deployment history keeps {failedResults} failed device result{failedResults === 1 ? "" : "s"}: <Link href="/updates" className="hover:underline">view update history</Link>.</>
-          )}
-        </p>
-      </Section>
+          {alerts.items.length > 5 && <Link href="/devices" className="mt-2 inline-block text-xs font-medium text-blue-700 hover:underline">{alerts.items.length - 5} more on the Devices page</Link>}
+        </section>
+      )}
 
-      {/* Recent deployments */}
-      <Section title="Recent deployments" action={{ label: "View all", href: "/updates" }}>
+      {/* Recent updates */}
+      <Section title="Recent updates" action={{ label: "View all", href: "/updates" }}>
         {depl ? (
           <TableSkeleton cols={4} rows={3} />
         ) : deployments.length === 0 ? (
-          <Empty msg="No deployments yet." cta={{ label: "Send an update", href: "/updates" }} />
+          <Empty msg="No updates sent yet." cta={{ label: "Send an update", href: "/updates" }} />
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -136,8 +122,7 @@ export default function DashboardPage() {
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs text-gray-500 uppercase">
                 <Th>Name</Th>
-                <Th>Architecture</Th>
-                <Th>Object ID</Th>
+                <Th>Type</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -147,8 +132,7 @@ export default function DashboardPage() {
                     <StatusDot health={health[d.objectId]} />
                     {d.name}
                   </td>
-                  <td className="py-3 pr-4 text-gray-500">{d.arch}</td>
-                  <td className="py-3 text-gray-400 font-mono text-xs">{d.objectId.slice(0, 20)}…</td>
+                  <td className="py-3 text-gray-500">{d.arch}</td>
                 </tr>
               ))}
             </tbody>
