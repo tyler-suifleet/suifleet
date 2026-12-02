@@ -166,6 +166,8 @@ export interface EstimateInput {
   dataBytesPerDeviceMonth: number;
   /** Walrus epochs each blob is kept. */
   storageEpochs: number;
+  /** Storage periods device data is kept, renewed past Walrus's 53-period limit; defaults to storageEpochs. */
+  dataRetentionEpochs?: number;
   /** Initial float sent to each device at registration (MIST). */
   floatMist: bigint;
   /** Each device draw (MIST); sets how many draws the gas needs. */
@@ -215,6 +217,7 @@ export function estimate(input: EstimateInput, quote: CostQuote = MAINNET_QUOTE)
   const uploads = checked("device archive uploads", input.dataUploadsPerDeviceMonth ?? 1, 100_000);
   if (input.dataBytesPerDeviceMonth > 0 && uploads === 0) throw new Error("Device data needs at least one archive upload");
   checked("storage epochs", input.storageEpochs, 53);
+  const dataEpochs = checked("data retention epochs", input.dataRetentionEpochs ?? input.storageEpochs, 2_000);
   checked("margin", input.marginPercent, 1000);
   if (input.drawMist <= BigInt(0) || input.floatMist < BigInt(0)) throw new Error("draw must be positive and float non-negative");
   const health = checked("health summaries", input.healthSummariesPerDeviceMonth ?? 0, 100_000);
@@ -237,7 +240,7 @@ export function estimate(input: EstimateInput, quote: CostQuote = MAINNET_QUOTE)
   const prices = { storage: quote.walrusStoragePrice, write: quote.walrusWritePrice };
   const artifact = blobCostFrost(input.artifactBytes, input.storageEpochs, prices), recipe = blobCostFrost(RECIPE_ENVELOPE_BYTES, input.storageEpochs, prices);
   const artifactFrost = BigInt(releases) * (artifact.storage + artifact.write + recipe.storage + recipe.write);
-  const data = input.dataBytesPerDeviceMonth ? blobCostFrost(Math.ceil(input.dataBytesPerDeviceMonth / Math.max(1, uploads)), input.storageEpochs, prices) : undefined;
+  const data = input.dataBytesPerDeviceMonth ? blobCostFrost(Math.ceil(input.dataBytesPerDeviceMonth / Math.max(1, uploads)), dataEpochs, prices) : undefined;
   const dataFrost = data ? BigInt(devices * months * uploads) * (data.storage + data.write) : BigInt(0);
   // The floats are paid from the deposit, so they are part of it (not extra spend).
   const suiDepositMist = margin(gasMist, input.marginPercent) + floatsMist;

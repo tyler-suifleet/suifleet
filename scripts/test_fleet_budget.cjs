@@ -98,6 +98,16 @@ assert(daily.dataFrost > withData.dataFrost, "daily uploads each pay their own f
 assert.throws(() => costs.estimate({ ...base, dataBytesPerDeviceMonth: 1, dataUploadsPerDeviceMonth: 0 }), /archive upload/);
 assert.throws(() => costs.estimate({ ...base, devices: -1 }), /devices/);
 assert.throws(() => costs.estimate({ ...base, storageEpochs: 54 }), /storage epochs/);
+// Logs kept past one Walrus purchase are renewed: data storage scales with the whole retention period.
+{
+  const withData = { ...base, dataBytesPerDeviceMonth: 1 << 20, dataUploadsPerDeviceMonth: 5, storageEpochs: 53 };
+  const once = costs.estimate(withData), twoYears = costs.estimate({ ...withData, dataRetentionEpochs: 730 });
+  assert.ok(twoYears.dataFrost > once.dataFrost * 10n, 'two years of retention costs more than one purchase');
+  assert.equal(twoYears.artifactFrost, once.artifactFrost, 'release storage is unchanged');
+  assert.equal(costs.estimate({ ...withData, dataRetentionEpochs: 53 }).dataFrost, once.dataFrost);
+  assert.throws(() => costs.estimate({ ...withData, dataRetentionEpochs: 2001 }), /data retention epochs/);
+  assert.doesNotThrow(() => costs.estimate({ ...withData, devices: 10_000 }));
+}
 assert.throws(() => costs.estimate({ ...base, drawMist: BigInt(0) }), /draw/);
 assert.equal(costs.runwayDays(BigInt(100), BigInt(50), 1), 2);
 assert.equal(costs.runwayDays(BigInt(100), BigInt(0), 1), null);
