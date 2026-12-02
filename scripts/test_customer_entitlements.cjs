@@ -12,17 +12,17 @@ client.getObject=async input=> input.objectId===C ? {object:{type:`${m.call_pack
 const fleet={customerId:C,id:F,budgetId:id("0xb")};
 const register=()=>sui.buildRegisterDeviceTx("Pi",id("0xd"),"aarch64",A,fleet);
 (async()=>{
- assert.match(e.deviceCapacityMessage(0n,0n),/0 active devices, limit 0/);
+ assert.match(e.deviceCapacityMessage(0n,0n),/Your plan covers 0 devices/);
  const guidance = subscription => loader({"./constants": {PACKAGE_ID:m.call_package_id, REGISTRY_ID:m.shared_objects.registry.id}, "./deployment-manifest": {MANIFEST: subscription, moveType: () => {}, normalizeId: id, verifyDeployment: async () => {}}})("lib/customer-entitlements.ts").deviceCapacityMessage(0n,0n);
  for (const manifest of [null, {type_origins:{},subscription_coins:{}}, {type_origins:{"subscription::Account":"0x1"}}]) {
-  assert.match(guidance(manifest), /Device capacity.*Plan checkout is not enabled.*service administrator/);
+  assert.match(guidance(manifest), /Contact support to raise your device limit/);
   assert.doesNotMatch(guidance(manifest), /Plans and billing|Device entitlements|Administration/);
  }
- assert.match(guidance({type_origins:{"subscription::Account":"0x1"},subscription_coins:{}}), /Device capacity.*Plans and billing.*service administrator/);
- assert.match(e.registrationFailure("MoveAbort customer 2"), /Device capacity/);
- await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/Device limit reached.*0 active devices, limit 0/);
+ assert.match(guidance({type_origins:{"subscription::Account":"0x1"},subscription_coins:{}}), /Upgrade your plan on Billing/);
+ assert.match(e.registrationFailure("MoveAbort customer 2"), /upgrade it on Billing/);
+ await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/Your plan covers 0 devices and all are in use/);
  current.device_limit="1"; await e.checkDeviceCapacity(client,register());
- current.active_devices="1"; await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/1 active devices, limit 1/);
+ current.active_devices="1"; await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/Your plan covers 1 devices/);
  const tx=e.buildGrantDeviceLimitTx(C,"2",current),data=tx.getData(),args=data.commands[0].MoveCall.arguments;
  assert.equal(data.commands[0].MoveCall.function,"set_entitlement");
  const {bcs}=appRequire("@mysten/sui/bcs");
@@ -31,14 +31,14 @@ const register=()=>sui.buildRegisterDeviceTx("Pi",id("0xd"),"aarch64",A,fleet);
  for(const invalid of ["-1","1.5","18446744073709551616","", "0"]) assert.throws(()=>e.buildGrantDeviceLimitTx(C,invalid,current));
  current.device_limit="2"; await e.checkDeviceCapacity(client,register());
  const batch=register(); batch.moveCall({target:`${m.call_package_id}::customer::register_device`,arguments:[batch.object(C)]});
- await assert.rejects(()=>e.checkDeviceCapacity(client,batch),/Device limit reached/);
+ await assert.rejects(()=>e.checkDeviceCapacity(client,batch),/Your plan covers/);
  for (const version of ["1", "197", "199", "201"]) {
   current.version=version; current.active_devices="0"; current.device_limit="1";
   assert.equal((await e.readCustomerEntitlement(client,C)).version,version);
   await e.checkDeviceCapacity(client,register());
   assert.equal(e.buildGrantDeviceLimitTx(C,"2",await e.readCustomerEntitlement(client,C)).getData().commands[0].MoveCall.function,"set_entitlement");
   current.active_devices="1";
-  await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/Device limit reached.*1 active devices, limit 1/);
+  await assert.rejects(()=>e.checkDeviceCapacity(client,register()),/Your plan covers 1 devices and all are in use/);
  }
  current.version="196";
  await assert.rejects(()=>e.readCustomerEntitlement(client,C),/security migration required/);

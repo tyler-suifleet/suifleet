@@ -189,7 +189,7 @@ function audit() {
       await slider("Devices").fill("100");
       await page.waitForFunction((before) => document.querySelector('[data-testid="plan-sui"]').textContent.replace(/ SUI$/, "").replace(/,/g, "") !== before, shown);
       assert.equal(await deposit.inputValue(), (await total.innerText()).replace(/ SUI$/, "").replace(/,/g, ""), "deposit follows the estimate");
-      assert.equal(await funding.getByRole("link", { name: "Manage funds and spending limits on Billing", exact: true }).getAttribute("href"), "/budget");
+      assert.equal(await funding.getByRole("link", { name: "Manage funds and spending limits on Billing", exact: true }).getAttribute("href"), "/billing/#funds");
       await layout("planner");
       if (screenshots) for (const width of [375, 1280]) {
         await page.setViewportSize({ width, height: 900 });
@@ -239,12 +239,12 @@ function audit() {
     await layout("zero-balance");
 
     // Ownership transfer is progressive disclosure with its warnings intact, and opens by keyboard.
-    const handover = page.getByRole("link", { name: "Open fleet handover", exact: true });
+    const handover = page.getByRole("link", { name: "Transfer fleet ownership in Settings", exact: true });
     assert.equal(await handover.isVisible(), false);
     await page.getByText("Advanced: move fleet ownership", { exact: true }).focus();
     await page.keyboard.press("Enter");
     await handover.waitFor();
-    assert.equal(await handover.getAttribute("href"), "/handover");
+    assert.match(await handover.getAttribute("href"), /^\/settings\/?#transfer-ownership$/);
     await page.getByText("The recipient must confirm control", { exact: false }).waitFor();
     await page.getByText("finished steps cannot be undone", { exact: false }).waitFor();
     await page.getByText("verify the recipient’s authority", { exact: false }).waitFor();
@@ -318,7 +318,7 @@ function audit() {
     await page.getByRole("listitem").filter({ hasText: /^First Pi$/ }).waitFor();
     await progress.getByText("1 registered", { exact: true }).waitFor();
     await next.filter({ hasText: "Deploy a component" }).waitFor();
-    assert.equal(await page.getByRole("link", { name: "Deploy a component", exact: true }).getAttribute("href"), "/firmware");
+    assert.equal(await page.getByRole("link", { name: "Deploy a component", exact: true }).getAttribute("href"), "/updates");
     // Registration never claims installation or online health.
     assert.equal(await progress.getByText(/online|installed|healthy/i).count(), 0);
     // A confirmed registration clears the form so it cannot be resubmitted unchanged.

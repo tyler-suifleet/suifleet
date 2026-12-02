@@ -44,7 +44,7 @@ export function FundingSection({ defaultDevices, onEstimate }: { defaultDevices:
         <summary className={`cursor-pointer select-none font-medium text-[#1f6fd1] ${FOCUS}`}>Buy SUI by card</summary>
         <div className="mt-2"><CardFunding asset="SUI" amount={plan ? formatToken(plan.suiDepositMist) : "1"} /></div>
       </details> : <span />}
-      <Link className={`font-medium text-[#1f6fd1] underline-offset-2 hover:underline ${FOCUS}`} href="/budget">Manage funds and spending limits on Billing</Link>
+      <Link className={`font-medium text-[#1f6fd1] underline-offset-2 hover:underline ${FOCUS}`} href="/billing/#funds">Manage funds and spending limits on Billing</Link>
     </div>
   </div>;
 }

@@ -224,6 +224,6 @@ const view = async (w, options) => views.deviceServicesView(await read(w, option
   for (const bad of [null, '', '0xd1', 'javascript:alert(1)', `${deviceId}"><script>`, `${deviceId}&x=1`, deviceId.slice(2), `0x${'g'.repeat(64)}`])
     assert.equal(views.linkedDevice(bad), null, String(bad));
   assert.equal(views.deviceHref('/data/', deviceId), `/data/?device=${deviceId}`);
-  assert.equal(views.deviceHref('/services/', 'a&b=<c>'), '/services/?device=a%26b%3D%3Cc%3E');
+  assert.equal(views.deviceHref('/devices/', 'a&b=<c>'), '/devices/?device=a%26b%3D%3Cc%3E');
   console.log('PASS: SF-084 dashboard views: verified/unavailable service views, alert drill-down, strict rollout progress/decisions, bounded literal log search, session access record and strict device links');
 })().catch(error => { console.error(error); process.exitCode = 1; });

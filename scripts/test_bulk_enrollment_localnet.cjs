@@ -494,8 +494,12 @@ const credentialsOf = (files) => [...files.keys()].filter((n) => n.endsWith("/cl
     await row.waitFor();
     assert.ok((await row.innerText()).includes("SN-001"));
     assert.ok(!(await page.locator("table").first().innerText()).includes(named["pi-001"].deviceAddress.slice(0, 10)), "an address is shown by default");
-    await page.getByLabel("Technical details").check();
+    // The address is only under the device's Details for support.
+    await row.getByRole("link", { name: "pi-001", exact: true }).click();
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await page.getByText("Details for support", { exact: true }).click();
     await page.getByText(named["pi-001"].deviceAddress).waitFor();
+    await page.getByRole("button", { name: "All devices" }).click();
 
     stage = "browser: a created group is shown at once and cannot be created twice";
     await page.getByRole("button", { name: "Device groups" }).click();

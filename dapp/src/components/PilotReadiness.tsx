@@ -18,7 +18,7 @@ export function PilotReadiness({ connected, capacity, balance, balanceFailed, de
       <article className="rounded-lg border border-slate-200 bg-white p-4"><h3 className="font-semibold">1. Device capacity</h3>
         <p>{!connected ? "Connect and choose a fleet to check your organization’s device limit." : !capacity ? "Check the device limit enabled for this workspace." : `${capacity.used} of ${capacity.limit} device places used.`}</p>
         {capacity && <p className="mt-1 text-slate-600">{!capacity.administrator ? "An organization administrator must register devices." : capacity.used >= capacity.limit ? "No places available for another device. Increase capacity, or use a device already registered." : "Capacity is available for another device."}</p>}
-        <Link className={link} href="/entitlements">Check device capacity →</Link>
+        <Link className={link} href="/billing">Check device capacity →</Link>
         <p className="mt-1 text-xs text-slate-600">A subscription can provide capacity where checkout is enabled. Adding to the device operating budget cannot raise this limit.</p>
       </article>
       <article className="rounded-lg border border-slate-200 bg-white p-4"><h3 className="font-semibold">2. Account approval fees</h3>
@@ -28,7 +28,7 @@ export function PilotReadiness({ connected, capacity, balance, balanceFailed, de
       </article>
       <article className="rounded-lg border border-slate-200 bg-white p-4"><h3 className="font-semibold">3. Device operating budget</h3>
         <p>{!connected ? "Devices use a separate device operating budget to send reports." : budgetFailed ? "Device operating budget could not be verified. Check its page before depositing again." : !budgetChecked ? "Checking the device operating budget…" : deviceBudget === undefined ? "No device operating budget is available here yet. Create one on the Device and storage budgets page." : deviceBudget === BigInt(0) ? "The device operating budget is empty. Fund it before expecting device reports." : `${displaySui(deviceBudget)} in the device operating budget. Check spending limits and device enrollment before expecting reports.`}</p>
-        <Link className={link} href="/budget">Check device operating budget →</Link>
+        <Link className={link} href="/billing/#funds">Check device operating budget →</Link>
         <p className="mt-1 text-xs text-slate-600">The storage budget funds files and logs separately. Logs can stay disabled for your first update.</p>
       </article>
     </div>

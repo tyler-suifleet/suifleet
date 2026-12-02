@@ -54,7 +54,7 @@ export function ReleaseStorageStatus({ blobId, blobObjectId: _hint }: { blobId: 
     <p>Storage time left: {remaining ?? (owned.isLoading || schedule.isLoading ? 'checking…' : 'unknown')} (estimate).</p>
     {warning && <p className="text-amber-700" role="status">{warning}</p>}
     {(owned.error || schedule.error) && <p>Storage details unavailable: {String(owned.error ?? schedule.error)}</p>}
-    {object?.retained && <p role="status">This file renews automatically from prepaid storage. Manage it on the Device and storage budgets page.</p>}
+    {object?.retained && <p role="status">This file renews automatically from prepaid storage. Manage it on Billing.</p>}
     {object && !object.retained && <div><label>Extend storage by days <input className="border w-20 p-1" type="number" min="1" value={days} disabled={busy} onChange={e => setDays(Number(e.target.value))} /></label><p>{quote.data !== undefined ? `Estimated ${formatToken(quote.data)} WAL from ${object.fleet ? 'fleet funds' : 'your wallet'}, plus a small network fee` : 'Loading extension price…'}{schedule.data && end !== undefined && epochs > 0 ? ` · after extension: ${storageRemaining(end + epochs, schedule.data)}` : ''}</p><button className="rounded border px-2 py-1" disabled={busy || !epochs || quote.data === undefined || !active} onClick={extend}>{busy ? 'Extending…' : 'Extend storage'}</button></div>}
     {!object && !owned.isLoading && <p>To extend storage for this file, connect the account that owns it or select its fleet.</p>}
     {message && <p role="status">{message}</p>}

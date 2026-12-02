@@ -459,7 +459,7 @@ reads().then(() => console.log("PASS: account reads follow the budget index and 
 // Both registration error handlers must survive integration with entitlement checks.
 const { registrationFailure } = load('lib/customer-entitlements.ts');
 assert.match(registrationFailure(budget.enrollmentError(Error('MoveAbort in fleet_budget::pay, abort code: 11'))), /no longer has enough SUI/);
-assert.match(registrationFailure(budget.enrollmentError(Error('MoveAbort in customer::register_device, abort code: 2'))), /Device capacity/);
+assert.match(registrationFailure(budget.enrollmentError(Error('MoveAbort in customer::register_device, abort code: 2'))), /upgrade it on Billing/);
 
 // Get started renders an honest enrollment preview even for a newly empty budget.
 const React = appRequire('react');
@@ -470,7 +470,7 @@ for (const [balance, available] of [[0n, false], [59_999_999n, false], [60_000_0
   const html = renderToStaticMarkup(React.createElement(BudgetEnrollment, { budget: view, selected: true, onChange() {} }));
   assert.equal(html.includes('checked=""'), available, `preselection for ${balance}`);
   assert.equal(html.includes('disabled=""'), !available, `disabled for ${balance}`);
-  assert.equal(html.includes('href="/budget"'), !available, 'insufficient preview links to funding');
+  assert.equal(/href="\/billing\/?#funds"/.test(html), !available, 'insufficient preview links to funding');
   assert.equal(html.includes('needs at least 0.06 SUI'), !available);
   assert.equal(budget.canFundEnrollment(view), available);
 }

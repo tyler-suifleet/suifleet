@@ -36,13 +36,13 @@ export function DeviceUpdateHistory({ deployments, devices, groups, deviceId, lo
     <p className="text-xs text-gray-500">Groups show current members. Applied and Failed are what the device reported for that update, not its current health.</p>
     {error ? <p role="alert" className="text-sm text-red-700">Update history unavailable: {error}</p>
       : loading ? <p role="status">Loading device update history…</p>
-      : rows.length === 0 ? <p className="p-6 text-sm text-gray-500">No device updates match these filters. Deployments without known device targets are available under All deployments.</p>
+      : rows.length === 0 ? <p className="p-6 text-sm text-gray-500">No device updates match these filters. Deployments without known device targets are listed under All updates.</p>
       : <div className="overflow-x-auto rounded border bg-white"><table className="w-full text-left text-sm">
         <thead className="bg-gray-50 text-xs text-gray-600"><tr>{["Device", "Current groups", "Component", "Version", "Result", "Created", "Sent to"].map(title => <th key={title} className="p-3 font-medium">{title}</th>)}</tr></thead>
         <tbody className="divide-y">{rows.map(row => <tr key={`${row.deviceId}/${row.deployment.deploymentId}`}>
           <td className="p-3"><Link href={`/devices?device=${encodeURIComponent(row.deviceId)}`} className="font-medium text-blue-700 underline">{row.deviceName}</Link></td>
           <td className="p-3">{row.currentGroups === null ? "Membership unavailable" : row.currentGroups.length === 0 ? "No group"
-            : row.currentGroups.map(group => <a key={group.objectId} href={`/deployments?group=${encodeURIComponent(group.objectId)}`} className="mr-2 inline-block text-blue-700 underline">{group.name}</a>)}</td>
+            : row.currentGroups.map(group => <a key={group.objectId} href={`/updates?group=${encodeURIComponent(group.objectId)}`} className="mr-2 inline-block text-blue-700 underline">{group.name}</a>)}</td>
           <td className="p-3 font-medium">{row.deployment.componentName}</td><td className="p-3">{row.deployment.version}</td>
           <td className="p-3"><span className={`rounded px-2 py-1 text-xs ${row.outcome === "Applied" ? "bg-green-100 text-green-800" : row.outcome === "Failed" ? "bg-red-100 text-red-800" : "bg-gray-100 text-gray-700"}`}>{row.outcome}</span></td>
           <td className="p-3 text-xs text-gray-500">{new Date(row.deployment.timestampMs).toLocaleString()}</td>

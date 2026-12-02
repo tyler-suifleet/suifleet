@@ -27,8 +27,8 @@ export function RolloutBuilder({ busy, create }: { busy: boolean; create: (input
   const names = new Map(allDevices.map(d => [d.objectId,d.name]));
   function add(ids:string[]) { setCohorts(old => old.map((c,i) => i === active ? [...c,...ids.filter(id => !old.flat().includes(id))] : c)); }
   function move(i:number, delta:number) { const next = cohorts.map(c => [...c]); [next[i],next[i+delta]]=[next[i+delta],next[i]]; setCohorts(next); setActive(i+delta); }
-  return <details className="border p-5"><summary>Create a gradual rollout</summary>
-    <p className="my-3">Creating a rollout does not update any devices. Return here to start each batch. Later group changes do not change this rollout.</p>
+  return <details className="text-sm [overflow-wrap:anywhere]"><summary className="cursor-pointer font-medium text-slate-700">Advanced: set batches and timing by hand</summary>
+    <p className="my-3 text-slate-600">Choose each batch yourself and fine-tune timing. Creating a rollout does not update any devices; start each batch from Active rollouts. Later group changes do not change this rollout.</p>
     <form noValidate onSubmit={e => { e.preventDefault(); setError(''); try { setReview(policyInput({...input,cohorts},durations,percent)); } catch(e) { setError(String(e)); } }}>
       <fieldset disabled={busy || !!review || complete} className="space-y-4 disabled:opacity-60">
         <label className="block">Published library version and platform<select className="block border p-2 w-full" value={source} onChange={e => { setSource(e.target.value); const [id,index]=e.target.value.split('/'); const v=library.data?.find(v=>v.objectId===id); setInput(v ? {...input,...libraryRecipe(v,Number(index))} : defaults); }}><option value="">Choose a recipe…</option>{library.data?.flatMap(v=>v.manifests.map((m,i)=><option key={`${v.objectId}/${i}`} value={`${v.objectId}/${i}`}>{v.name} {v.version} · {m.os}/{m.arch}</option>))}</select></label>
@@ -47,7 +47,7 @@ export function RolloutBuilder({ busy, create }: { busy: boolean; create: (input
         <button disabled={!account || devices.isLoading || groups.isLoading || groupDevices.isLoading || !!devices.error || !!groups.error || !!groupDevices.error}>Review rollout</button>
       </fieldset>
     </form>
-    {complete && <p role="status">Rollout created. Use its panel below to approve admission. <button type="button" onClick={()=>setComplete(false)}>Create another rollout</button></p>}
+    {complete && <p role="status">Rollout created. Start its first batch from Active rollouts. <button type="button" onClick={()=>setComplete(false)}>Create another rollout</button></p>}
     {error && <p role="alert">{error}</p>}
     {review && <section className="border p-4 space-y-2"><h3>Review exact rollout before signing</h3><p>{review.component} {review.version}</p><p>Recipe {review.recipe}</p><p className="break-all">Artifact SHA-256: {review.artifactSha256}<br/>Recipe SHA-256: {review.recipeSha256}</p>{review.cohorts.map((c,i)=><p key={i}>Cohort {i+1}: {c.map(id=>names.get(id) ?? id).join(', ')}</p>)}<p>Concurrency: {review.concurrency}; grants/window: {review.rateCount}; rate window: {review.rateWindowMs} ms; bake: {review.bakeMs} ms; minimum samples: {review.minimumSamples}; failure threshold: {review.failureBps} basis points ({review.failureBps/100}%); stall timeout: {review.offlineTimeoutMs} ms.</p><p>No devices admitted until you return here and approve admission.</p><button disabled={busy} onClick={()=>setReview(null)}>Edit</button><button disabled={busy || !account} onClick={async()=>{ try { await create(review); setReview(null); setComplete(true); } catch(e) {setError(String(e));} }}>Confirm creation in wallet</button></section>}
   </details>;

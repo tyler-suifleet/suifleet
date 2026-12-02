@@ -8,9 +8,9 @@ import { customer_CustomerBcs, device_registry_DeviceRegistryBcs } from "./fleet
 export function deviceCapacityMessage(activeDevices: bigint, deviceLimit: bigint) {
   const subscriptionSupport = !!MANIFEST?.type_origins["subscription::Account"] && !!MANIFEST?.subscription_coins;
   const guidance = subscriptionSupport
-    ? "Open Plans and billing to review capacity offers and your subscription. If no suitable offer is listed, contact your service administrator."
-    : "Plan checkout is not enabled in this workspace. Ask your service administrator—the person who manages this deployment—to enable or raise your device limit.";
-  return `Device limit reached: ${activeDevices} active devices, limit ${deviceLimit} across this customer’s fleets. Open Device capacity to review your organization’s limit. ${guidance} Adding network funds does not raise this limit.`;
+    ? "Upgrade your plan on Billing to add more devices."
+    : "Contact support to raise your device limit.";
+  return `Your plan covers ${deviceLimit} devices and all are in use. ${guidance}`;
 }
 export async function readCustomerEntitlement(client: SuiGrpcClient, customerId: string) {
   await verifyDeployment(client);
@@ -54,6 +54,6 @@ export async function checkDeviceCapacity(client: SuiGrpcClient, transaction: Tr
   }
 }
 export function registrationFailure(message: string) {
-  if (/MoveAbort/i.test(message)) return "Registration was refused by the network. Refresh the fleet to check its device limit and permissions. Open Device capacity if capacity is full.";
+  if (/MoveAbort/i.test(message)) return "Registration was refused by the network. Refresh the fleet to check its device limit and permissions. If your plan is full, upgrade it on Billing.";
   return message;
 }

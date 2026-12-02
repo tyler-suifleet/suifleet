@@ -8,7 +8,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
   manifest.treasury_payee = '0x' + '9'.repeat(64);
   manifest.subscription_coins = { USDC: { coin_type: '0xa1ec7fc00a6f40db9693ad1415d0c193ad3906494428cf252621037bd7117e29::usdc::USDC', decimals: 6 }, SUI: { coin_type: '0x' + '0'.repeat(63) + '2::sui::SUI', decimals: 9 } };
   const result = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser', jsx: 'automatic', nodePaths: [path.join(root, 'dapp/node_modules')], alias: { '@': path.join(root, 'dapp/src') }, plugins: [{ name: 'billing-fixture', setup(b) {
-    b.onResolve({ filter: /^(@mysten\/dapp-kit-react|@\/hooks\/(useCurrentAccount|useFleetSelection|useFleetTransaction)|@\/lib\/subscription)$/ }, () => ({ path: entry }));
+    b.onResolve({ filter: /^(@mysten\/dapp-kit-react|@\/hooks\/(useCurrentAccount|useFleetSelection|useFleetTransaction)|@\/lib\/subscription)$/ }, () => ({ path: entry })); b.onResolve({ filter: /^@\/components\/(BillingFunds|DeviceEntitlements)$/ }, a => ({ path: a.path, namespace: 'billing-stub' })); b.onLoad({ filter: /.*/, namespace: 'billing-stub' }, a => ({ contents: `export const ${a.path.split('/').pop()} = () => null;`, loader: 'js' }));
   } }], define: { 'process.env': '{}', 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_DEPLOYMENT_MANIFEST': JSON.stringify(JSON.stringify(manifest)) } });
   const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || '/opt/google/chrome/chrome', headless: true, args: ['--no-sandbox'] });
   try {

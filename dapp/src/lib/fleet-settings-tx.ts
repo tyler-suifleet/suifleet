@@ -17,6 +17,6 @@ export function settingsSaver(budget: Pick<BudgetView, "id" | "capId"> | undefin
   if (!settingsSupported(manifest)) {
     return { reason: "Saving settings is not available in this fleet configuration. Ask your administrator to enable it. You can still explore choices and estimates without changing devices." };
   }
-  if (!budget) return { reason: "Settings are stored on your device operating budget: create one on the Device and storage budgets page first." };
+  if (!budget) return { reason: "Settings are stored on your device operating budget: add funds on Billing first." };
   return { build: (settings) => buildSetFleetSettingsTx(budget.id, budget.capId, settings) };
 }

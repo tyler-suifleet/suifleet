@@ -18,7 +18,7 @@ export function linkedDevice(value: string | null): string | null {
 }
 
 /** Same-origin link selecting a device on a dashboard page. */
-export function deviceHref(page: "/services/" | "/data/", device: string): string {
+export function deviceHref(page: "/devices/" | "/data/", device: string): string {
   return `${page}?${new URLSearchParams({ device })}`;
 }
 

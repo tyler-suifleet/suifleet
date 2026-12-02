@@ -1,4 +1,4 @@
-// Offline real browser: actual upload page/transport, controlled publisher and wallet.
+// Offline real browser: actual Updates new-update flow and direct upload/transport, controlled publisher and wallet.
 const fs = require('node:fs/promises'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const assert = require('node:assert/strict');
 const { appRequire } = require('./frontend_test_utils.cjs');
@@ -25,9 +25,9 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
     page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(`http://127.0.0.1:${server.address().port}`);
-    assert.equal(await page.getByRole('link', { name: 'Choose or publish a version' }).getAttribute('href'), '/components');
+    assert.equal(await page.getByRole('link', { name: 'Publish a new version' }).getAttribute('href'), '/components');
     assert.equal(await page.getByPlaceholder('my-app', { exact: true }).isVisible(), false, 'direct file form is optional');
-    await page.getByText('Advanced: deploy a file directly', { exact: true }).click();
+    await page.getByText('Advanced: upload a file directly', { exact: true }).click();
     // SF-194: after any validation alert the same file can be chosen again. A
     // browser only fires change for a different value, so each selection must
     // clear the input; re-selecting must then re-run validation.
@@ -72,7 +72,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
     await page.getByText(/same\.bin.*uploaded/).waitFor();
     // The main flow starts from a fresh page and fixture state.
     await page.reload();
-    await page.getByText("Advanced: deploy a file directly", { exact: true }).click();
+    await page.getByText("Advanced: upload a file directly", { exact: true }).click();
     await page.getByPlaceholder('my-app', { exact: true }).fill('upload-test');
     await page.getByPlaceholder('1.0.0', { exact: true }).fill('1.0.0');
     await page.getByRole('radio').nth(1).check();
@@ -131,7 +131,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
     await deploy.evaluate(button => button.click());
     assert.equal(await page.evaluate(() => window.uploadAcceptance.count()), 4);
     assert.equal(await page.evaluate(() => window.uploadAcceptance.walletCalls()), 2);
-    // The guard is saved: a reloaded (fresh) firmware page in the same browser stays paused too.
+    // The guard is saved: a reloaded (fresh) Updates page in the same browser stays paused too.
     const saved = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('suifleet:unconfirmed:v1:') && k.endsWith('|action:deploy')).length);
     assert.equal(await saved(), 1);
     const storage = await page.evaluate(() => Object.entries(localStorage));
@@ -140,7 +140,7 @@ const { build } = appRequire('esbuild'), { chromium } = appRequire('playwright')
     const reloaded = await restarted.newPage();
     await reloaded.goto(page.url());
     // The direct-file panel starts collapsed on a fresh page; open it through the real UI.
-    await reloaded.getByText('Advanced: deploy a file directly', { exact: true }).click();
+    await reloaded.getByText('Advanced: upload a file directly', { exact: true }).click();
     await reloaded.getByRole('status').filter({ hasText: 'was submitted but never confirmed. Deploying again is paused' }).waitFor();
     assert.equal(await reloaded.getByRole('button', { name: 'I checked: it is not listed, allow deploying again' }).count(), 1);
     await restarted.close();

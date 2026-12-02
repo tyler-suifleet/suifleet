@@ -255,7 +255,7 @@ function SettingsForm({ table }: { table: PriceTable }) {
       <p>{formatToken(result.deposit.suiDepositMist)} SUI (device activity and starting balances, with 20% headroom) and {formatToken(result.deposit.walDepositFrost)} WAL (storage and uploads), about {usd(result.deposit.usd.total)}.</p>
       <p>Your device operating budget holds {budget ? `${formatToken(budget.balance)} SUI` : "nothing yet (no budget)"}{walCounted ? `; your storage budget holds ${storage ? `${formatToken(storage.walBalance)} WAL` : "nothing yet"}` : "; this deployment has no storage budget, so storage fees are paid by whoever uploads"}.</p>
       {shortfall.enough ? <p role="status">The current deposit covers this plan.</p>
-        : <p>Short by {formatToken(shortfall.suiMist)} SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} WAL` : ""}. <a className="underline" href="/budget/">Deposit on the Device and storage budgets page</a>.</p>}
+        : <p>Short by {formatToken(shortfall.suiMist)} SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} WAL` : ""}. <a className="underline" href="/billing/#funds">Add funds on Billing</a>.</p>}
     </div>}
 
     </details>
@@ -273,7 +273,7 @@ function SettingsForm({ table }: { table: PriceTable }) {
         <p>Not enough deposit for these settings: the fleet needs {formatToken(shortfall.suiMist)} more SUI{walCounted ? ` and ${formatToken(shortfall.walFrost)} more WAL` : ""} to run {months} month(s).
           Devices stop sending health reports and archives when they cannot pay network fees. You have not approved any changes yet.</p>
         <div className="flex gap-2">
-          <a className="underline" href="/budget/">Deposit first</a>
+          <a className="underline" href="/billing/#funds">Deposit first</a>
           <button type="button" className="border rounded px-2 py-1" disabled={mutation.isPending} onClick={() => void save(true)}>Save anyway</button>
         </div>
       </div>}

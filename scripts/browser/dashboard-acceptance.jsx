@@ -1,5 +1,5 @@
 // Test-only browser harness for SF-084 dashboard views: the real Device
-// services, Rollouts and Logs pages with the real dApp Kit, SF-082 chain
+// services (in device details on Devices), Rollouts and Logs pages with the real dApp Kit, SF-082 chain
 // reader, signature verification and alert rules. The wallet and fullnode are
 // fixtures serving exact BCS; health reports are signed with Mysten's SDK.
 import React, { useState } from "react";
@@ -14,8 +14,7 @@ import { Transaction } from "@mysten/sui/transactions";
 import { deriveDynamicFieldID, normalizeStructTag, normalizeSuiAddress as id } from "@mysten/sui/utils";
 import DevicesPage from "@/app/devices/page";
 import DashboardPage from "@/app/page";
-import ServicesPage from "@/app/services/page";
-import RolloutsPage from "@/app/rollouts/page";
+import UpdatesPage from "@/app/updates/page";
 import DataPage from "@/app/data/page";
 import { ArchiveView, AccessRecord } from "@/components/ArchiveSearch";
 import { ShadowDocuments } from "@/components/ShadowDocuments";
@@ -171,6 +170,6 @@ function ShadowFixture() {
 const kit = createDAppKit({ networks: [m.network], createClient: () => client, autoConnect: false, slushWalletConfig: null, storage: null });
 window.addEventListener("wallet-standard:app-ready", (event) => event.detail.register(wallet));
 window.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: ({ register }) => register(wallet) }));
-const Page = { "/": DashboardPage, "/devices": DevicesPage, "/services": ServicesPage, "/rollouts": RolloutsPage, "/data": DataPage, "/archive": ArchiveFixture, "/shadows": ShadowFixture }[location.pathname];
+const Page = { "/": DashboardPage, "/devices": DevicesPage, "/updates": UpdatesPage, "/data": DataPage, "/archive": ArchiveFixture, "/shadows": ShadowFixture }[location.pathname];
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={new QueryClient()}><DAppKitProvider dAppKit={kit}><ConnectButton /><Page /></DAppKitProvider></QueryClientProvider>);

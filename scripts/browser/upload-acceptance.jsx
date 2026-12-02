@@ -1,7 +1,8 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
-import FirmwarePage from '../../dapp/src/app/firmware/page';
+import { NewUpdate } from '../../dapp/src/components/updates/NewUpdate';
+import { useRolloutActions } from '../../dapp/src/components/updates/useRolloutActions';
 import { FleetTransactionError } from '../../dapp/src/lib/tx-feedback';
 
 
@@ -59,4 +60,6 @@ window.uploadAcceptance = {
   uncertain() { state.reject(new FleetTransactionError('uncertain', new TypeError('Failed to fetch'))); },
   succeed() { state.resolve({ digest: 'confirmed-fixture' }); },
 };
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><FirmwarePage /></QueryClientProvider>);
+// The New update section of the Updates page, with its real rollout actions.
+function NewUpdateFixture() { return <NewUpdate actions={useRolloutActions()} />; }
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><NewUpdateFixture /></QueryClientProvider>);

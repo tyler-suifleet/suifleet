@@ -1,4 +1,6 @@
 "use client";
+import { BillingFunds } from "@/components/BillingFunds";
+import { DeviceEntitlements } from "@/components/DeviceEntitlements";
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useCurrentClient } from '@mysten/dapp-kit-react';
@@ -20,7 +22,7 @@ const primary = 'rounded-lg bg-[#4DA2FF] px-4 py-2 text-sm font-medium text-whit
 const card = 'rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm';
 const input = 'mt-1 block w-full rounded border border-slate-300 p-2';
 export default function BillingPage() {
-  return <div className="max-w-4xl space-y-6"><PageHeader title="Plans and billing" subtitle="Device slots for your organization, and how you pay for them." /><Billing /></div>;
+  return <div className="max-w-4xl space-y-8"><PageHeader title="Billing" subtitle="Your plan, and the funds your devices use." /><Billing /><BillingFunds /><DeviceEntitlements /></div>;
 }
 function Billing() {
   const client = useCurrentClient(), wallet = useCurrentAccount(), selection = useFleetSelection(), mutation = useFleetTransaction();

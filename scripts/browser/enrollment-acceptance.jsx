@@ -12,7 +12,7 @@ import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { fromHex, toBase64 } from "@mysten/sui/utils";
-import EnrollmentPage from "@/app/enrollment/page";
+import { AddDevices as EnrollmentPage } from "@/components/AddDevices";
 import DevicesPage from "@/app/devices/page";
 
 const m = LIVE_MANIFEST;

@@ -47,7 +47,7 @@ function choice() {
     storageResult = empty.value;
     html = choice();
     assert.match(html, /Create and fund a storage budget/);
-    assert.match(html, /href="\/budget\/">Create or fund a storage budget/);
+    assert.match(html, /href="\/billing\/#funds">Create or fund a storage budget/);
     assert.match(html, /disabled=""/);
     assert.doesNotMatch(html, /undefined|fleet-storage|0x1843/);
     loading = true;

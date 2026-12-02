@@ -131,6 +131,9 @@ const hook = loader({
     '@/hooks/useCurrentAccount': { useCurrentAccount: () => saved },
     '@/hooks/useFleetSelection': { useFleetSelection: () => ({ identity: 'fixture', fleet: { customerId: account.customer_id, administrator: true } }) },
     '@/hooks/useFleetTransaction': { useFleetTransaction: () => ({ isPending: false }) },
+    // Funds and the operator tool have their own tests; this one covers the plan.
+    '@/components/BillingFunds': { BillingFunds: () => null },
+    '@/components/DeviceEntitlements': { DeviceEntitlements: () => null },
     '@mysten/dapp-kit-react': { useCurrentClient: () => client },
     '@tanstack/react-query': {
       useQuery: o => ({ isPending: false, data: o.queryKey[0] === 'subscription-quotes' ? (unavailable ? undefined : { quotes: [q], treasury: m.treasury_payee }) : o.queryKey[0] === 'subscription-account' ? { account: { ...account, term_end_ms: String(now - 60_000) }, symbol: 'USDC' } : o.queryKey[0] === 'subscription-history' ? [{ kind: 'Deposited', digest: 'fixture-history-digest', amount: '1000', accountId: account.id, checkpoint: '10', eventIndex: 0, timestampMs: 1700000000000, throughMs: '1700000060000' }] : undefined, error: unavailable && o.queryKey[0] === 'subscription-quotes' ? new Error('unconfigured') : null }),
@@ -139,7 +142,7 @@ const hook = loader({
   })('app/billing/page.tsx');
   const React = appRequire('react'), { renderToStaticMarkup } = appRequire('react-dom/server');
   const page = renderToStaticMarkup(React.createElement(pageModule.default));
-  assert.match(page, /Plans and billing/); assert.match(page, /Subscription term expired/);
+  assert.match(page, /<h1[^>]*>Billing<\/h1>/); assert.match(page, /Subscription term expired/);
   assert.match(page, /Download CSV receipts/); assert.match(page, /fixture-history-digest/); assert.match(page, /2023-11-14T22:13:20.000Z/); assert.match(page, /Collected through 2023-11-14T22:14:20.000Z/); assert.match(page, /checkpoint 10/);
   assert.match(page, /Company address/); assert.match(page, /0.001.*USDC/);
   assert.doesNotMatch(page, /docs\/BUSINESS_PLAN/);

@@ -8,21 +8,26 @@ import { FleetReportingSetup } from "@/components/FleetReportingSetup";
 import { OrganizationSecurity } from "@/components/OrganizationSecurity";
 import { FleetSettingsPanel, StorageEndpoints } from "@/components/FleetSettings";
 import { FleetName } from "@/components/FleetName";
+import { TransferOwnership } from "@/components/TransferOwnership";
 
 const SECTIONS = [
   { id: "reporting", title: "Device reporting", description: "Updates and health checks" },
   { id: "storage", title: "Data retention", description: "How long device data is kept" },
   { id: "security", title: "Security", description: "Organization access and protection" },
-  { id: "advanced", title: "Advanced", description: "Storage connections and history" },
+  { id: "advanced", title: "Advanced", description: "Ownership transfer, storage connections and history" },
 ] as const;
 type SettingsSection = typeof SECTIONS[number]["id"];
 
 export default function SettingsPage() {
   const [active, setActive] = useState<SettingsSection>("reporting");
+  // Ownership transfer reads devices, groups and updates: load it only once Advanced is opened.
+  const [advancedOpened, setAdvancedOpened] = useState(false);
+  if (active === "advanced" && !advancedOpened) setAdvancedOpened(true);
   useEffect(() => {
     const showLinkedSection = () => {
-      if (window.location.hash === "#connection-history") setActive("advanced");
-      else if (window.location.hash === "#reporting") setActive("reporting");
+      const hash = window.location.hash.slice(1);
+      if (hash === "connection-history" || hash === "transfer-ownership") setActive("advanced");
+      else if (SECTIONS.some(section => section.id === hash)) setActive(hash as SettingsSection);
     };
     showLinkedSection();
     window.addEventListener("hashchange", showLinkedSection);
@@ -46,7 +51,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="text-lg font-semibold tracking-tight text-slate-900">Device reporting</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-500">Set the rhythm for software checks and health reports.</p></div>
-            <Link href="/budget/" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">View device operating budget <span aria-hidden="true">↗</span></Link>
+            <Link href="/billing/#funds" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Device funds on Billing <span aria-hidden="true">↗</span></Link>
           </div>
           <FleetReportingSetup />
           <FleetSettingsPanel />
@@ -61,7 +66,10 @@ export default function SettingsPage() {
         </section>
         <section id="settings-advanced" aria-label="Advanced settings" hidden={active !== "advanced"} className="space-y-5">
           <div><h2 className="text-lg font-semibold tracking-tight text-slate-900">Advanced</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">Connection options for troubleshooting. Most fleets can use the defaults.</p></div>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">Ownership transfer and connection options for troubleshooting. Most fleets can use the defaults.</p></div>
+          <section id="transfer-ownership" aria-label="Transfer fleet ownership">
+            {advancedOpened && <TransferOwnership />}
+          </section>
           <StorageEndpoints />
           <section id="connection-history" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-semibold text-slate-900">Activity history</h3>

@@ -109,7 +109,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
   return <div className="max-w-4xl space-y-6 text-sm text-gray-900">
     <header className="space-y-1">
       <h1 className="text-2xl font-semibold tracking-tight">Get started with SuiFleet</h1>
-      <p className="text-gray-700">Network fees are paid in SUI from your wallet. Device capacity and storage are purchased separately.</p>
+      <p className="text-gray-700">Network fees are paid in SUI from your wallet. Your plan and device funds are on Billing.</p>
     </header>
 
     {next && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950">
@@ -155,7 +155,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
           {!capacity.administrator ? "An organization administrator must register devices." : <>Your plan covers {fleet.deviceLimit.toString()} {fleet.deviceLimit === BigInt(1) ? "device" : "devices"}. <Link className={LINK} href="/billing">Upgrade on Billing</Link></>}
         </p>}
       {account && budgets.isError && <p role="alert" className="text-red-800">
-        Your device funds could not be checked. Check <Link className={LINK} href="/budget">Billing</Link> before adding more.
+        Your device funds could not be checked. Check <Link className={LINK} href="/billing/#funds">Billing</Link> before adding more.
       </p>}
       {!account ? <p className="text-gray-700">Sign in to see your balance.</p> : <>
         {state.isPending && <p role="status">Checking your balance…</p>}
@@ -195,7 +195,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
       {!account ? <p className="text-gray-700">Connect your account and add funds first.</p> : <>
         <p className="text-gray-700">Check that your organization has device capacity, then install the SuiFleet client on the device, then copy the device address it prints. Registration adds the device to your account and authorizes it to connect. It does not install software or confirm that the device is online.</p>
         <DeviceClientHelp variant="address" />
-        {fleet && <p role="status">{fleet.activeDevices.toString()} active devices / {fleet.deviceLimit.toString()} allowed across this customer’s fleets. {fleet.activeDevices >= fleet.deviceLimit && deviceCapacityMessage(fleet.activeDevices, fleet.deviceLimit)} <Link className={LINK} href="/entitlements">Device capacity</Link></p>}
+        {fleet && <p role="status">{fleet.activeDevices >= fleet.deviceLimit ? <>{deviceCapacityMessage(fleet.activeDevices, fleet.deviceLimit)} <Link className={LINK} href="/billing">Billing</Link></> : `Your plan covers ${fleet.deviceLimit.toString()} devices; ${fleet.activeDevices.toString()} in use.`}</p>}
         {devices.error && <p role="alert" className="text-red-800">Inventory unavailable: {devices.error.message}. Refresh before retrying a registration.</p>}
         {devices.isLoading && <p role="status">Loading inventory…</p>}
         {pending.waiting.map((row) => <p key={row.id} role="status" className="text-gray-700">{row.label}: registered · adding to your inventory…</p>)}
@@ -251,7 +251,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
     <StepCard id="update" index={4} title="Deploy a first update" state={steps[3].state}>
       <p className="text-gray-700">Publish a version in Software library, then choose the device that should receive it. The update applies after the device client is running and picks it up; check results on Deployments.</p>
       {steps[3].state === "current"
-        ? <Link className={PRIMARY} href="/firmware">Deploy a component</Link>
+        ? <Link className={PRIMARY} href="/updates">Deploy a component</Link>
         : <p className="text-gray-600">Available after you register a device.</p>}
     </StepCard>
 
@@ -260,7 +260,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
       <div className="space-y-3 border-t border-gray-200 px-5 py-4 text-gray-800">
         <p>Use fleet handover to move this fleet to another wallet while this account still works. Pause rollouts first. The recipient must confirm control before anything moves.</p>
         <p>If a handover stops partway, some updates may stop applying, and finished steps cannot be undone. Funds and other accounts move separately. Verify the recipient’s authority before you stop using this account.</p>
-        <Link className={LINK} href="/handover">Open fleet handover</Link>
+        <Link className={LINK} href="/settings/#transfer-ownership">Transfer fleet ownership in Settings</Link>
       </div>
     </details>}
   </div>;

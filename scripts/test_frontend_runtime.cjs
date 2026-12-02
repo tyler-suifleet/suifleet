@@ -19,7 +19,7 @@ const { chromium } = appRequire('playwright');
     page.on('pageerror', e => errors.push(e.message));
     // Keep this regression isolated from public fullnodes and storage endpoints.
     await page.route('**/*', route => new URL(route.request().url()).origin === new URL(url).origin ? route.continue() : route.abort());
-    for (const path of ['/', '/devices', '/deployments', '/components', '/firmware']) {
+    for (const path of ['/', '/devices', '/updates', '/components']) {
       const response = await page.goto(url + path);
       assert.equal(response.status(), 200);
       await page.locator('main').waitFor();

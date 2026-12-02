@@ -23,6 +23,9 @@ const importers = new Set([path.join(src, "components/FleetName.tsx"), path.join
 // this component fixture on its controlled wallet boundary, like the SDK reads.
 const faked = new Set(["@/hooks/useCurrentAccount", "@mysten/dapp-kit-react", "@mysten/walrus", "@/hooks/useDevices", "@/hooks/useFleetStorage", "@/hooks/useFleetTransaction"]);
 const fakeDependencies = { name: "fleet-settings-fakes", setup(b) {
+  // Ownership transfer has its own browser test (test_administration_browser); stub it here.
+  b.onResolve({ filter: /^@\/components\/TransferOwnership$/ }, () => ({ path: "transfer-ownership", namespace: "settings-stub" }));
+  b.onLoad({ filter: /.*/, namespace: "settings-stub" }, () => ({ contents: "export const TransferOwnership = () => null;", loader: "js" }));
   b.onResolve({ filter: /.*/ }, (args) => importers.has(args.importer) && faked.has(args.path) ? { path: fakes } : undefined);
 } };
 // A Testnet deployment with SF-130 settings, and one without them.

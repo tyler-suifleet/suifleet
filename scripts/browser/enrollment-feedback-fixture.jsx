@@ -9,7 +9,7 @@ import { FleetTransactionError } from '../../dapp/src/lib/tx-feedback';
 import { ALIAS_META_KEY, SERIAL_META_KEY } from '../../dapp/src/lib/sui';
 import { REGISTRY_ID } from '../../dapp/src/lib/constants';
 import { normalizeSuiAddress } from '@mysten/sui/utils';
-import EnrollmentPage from '../../dapp/src/app/enrollment/page';
+import { AddDevices as EnrollmentPage } from '../../dapp/src/components/AddDevices';
 
 export * from '../../dapp/src/lib/enrollment';
 const id = n => normalizeSuiAddress('0x' + n.toString(16));

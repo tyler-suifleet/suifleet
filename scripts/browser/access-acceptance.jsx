@@ -1,5 +1,5 @@
-// Real Access page and builders; hook boundaries are explicit fixtures.
+// Real access policies section (Software library) and builders; hook boundaries are explicit fixtures.
 import React from "react";
 import { createRoot } from "react-dom/client";
-import AccessPage from "@/app/access/page";
-createRoot(document.getElementById("root")).render(<AccessPage />);
+import { AccessPolicies } from "@/components/AccessPolicies";
+createRoot(document.getElementById("root")).render(<AccessPolicies />);

@@ -61,8 +61,8 @@ console.log('PASS: in-app commands exist in the daemon; both installers print th
 
 // 4. Get started and Devices render the help, with links and commands; Enrollment
 // links customers to the published setup and enrollment guides instead.
-const enrollment = read('dapp/src/app/enrollment/page.tsx');
-assert.ok(!enrollment.includes('<DeviceClientHelp'), 'enrollment page shows no installer help');
+const enrollment = read('dapp/src/components/AddDevices.tsx');
+assert.ok(!enrollment.includes('<DeviceClientHelp'), 'Add devices shows no installer help');
 assert.ok(enrollment.includes('docsUrl("install")') && enrollment.includes('docsUrl("enrollment")'), 'enrollment links the setup and enrollment guides');
 const uses = {
   'components/FirstRun.tsx': 'address', 'app/devices/page.tsx': 'address',
