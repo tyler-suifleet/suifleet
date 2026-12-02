@@ -1,7 +1,7 @@
 "use client";
 
 import { deviceCapacityMessage, registrationFailure } from "@/lib/customer-entitlements";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useId } from "react";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useCurrentClient } from "@mysten/dapp-kit-react";
 import { useQuery } from "@tanstack/react-query";
@@ -338,8 +338,8 @@ function DevicesTab() {
             <FormField label="Device name" name="name" placeholder="rpi-001" required />
             <FormField label="Device SUI address" name="deviceAddress" placeholder="0x…" required />
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Architecture</label>
-              <select name="arch" required className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4DA2FF]">
+              <label htmlFor="register-arch" className="block text-sm font-medium text-gray-700 mb-1">Architecture</label>
+              <select id="register-arch" name="arch" required className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4DA2FF]">
                 <option value="aarch64">aarch64 (ARM 64-bit)</option>
                 <option value="armv7">armv7 (ARM 32-bit)</option>
                 <option value="x86_64">x86_64</option>
@@ -715,10 +715,11 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function FormField({ label, name, placeholder, required }: { label: string; name: string; placeholder?: string; required?: boolean }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      <input name={name} placeholder={placeholder} required={required}
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <input id={id} name={name} placeholder={placeholder} required={required}
         className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#4DA2FF]" />
     </div>
   );
