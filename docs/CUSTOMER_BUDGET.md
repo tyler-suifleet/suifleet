@@ -10,11 +10,11 @@ Prepay device transactions and storage within limits you set. A deposit does not
 
 ## Steps
 
-1. Open **Device and storage budgets**. Expand **Estimate a deposit before funding** to review workload estimates. Add SUI to create a device operating budget with an initial deposit, or deposit into an existing budget. Check the account, network, amount and fee in your wallet.
+1. Open **Billing** and find **Funds for your devices**. Review the workload estimate, enter **Amount to add (SUI)** and select **Add funds**. The first deposit creates the device operating budget when needed. Check the account, network, amount and fee in your wallet.
 2. Enroll only the devices you intend to fund, with explicit float and reserve limits. Ongoing report gas is separate from the one-time sponsorship used for claim enrollment.
 3. Give the daemon and signer the correct budget settings, as described in the technical reference. If you combine reporting and gas support, both must point to the same device operating budget.
-4. Review balance, runway, per-device usage and low or paused alerts. Refill or reclaim reserves as needed. If a batch enrollment only partly completes, refresh before you resume.
-5. If storage is configured, open **Storage funding**. Review live capacity, expiry and cost, then fund WAL and refill the pool. Monitor storage separately from SUI report gas.
+4. Open **Spending limits and per-device balances** to review balance, runway, per-device usage and low or paused alerts. Refill or reclaim reserves as needed. If a batch enrollment only partly completes, refresh before you resume.
+5. If storage is configured, open **Storage funds** under **Funds for your devices**. Review live capacity, expiry and cost, then fund WAL and refill the pool. Monitor storage separately from SUI report gas.
 
 ## Expected result
 

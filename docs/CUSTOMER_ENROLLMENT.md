@@ -1,6 +1,6 @@
 # Enroll devices and prepare provisioning media
 
-Use Enrollment to reserve device names and give each target a single-use bootstrap credential, without copying device addresses into the console.
+Use Add devices to reserve device names and give each target a single-use bootstrap credential, without copying device addresses into the console.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ For already-flashed cards and USB volumes, see [Write one claim per medium](#wri
 
 ## Steps
 
-1. Open **Enrollment**. The page selects an open enrollment batch; use **Create another batch** for a new quota or expiry.
+1. Open **Devices** and select **Add devices**. Select an open batch or use **Create batch**. If batches already exist, expand **Create another batch** to create one with a new quota or expiry.
 2. Use **Pair one device** (serial required; a blank name uses the serial), **Import CSV** (`serial` required; `alias` or `name`, and `group` optional), or **Import roster file**. Rows are checked as you type; resolve duplicate names, serials and ambiguous groups before continuing.
 3. Select **Download credentials**. If the batch uses an updater, reporting, logs or archives, paste its TOML configuration in **Advanced → Batch configuration template**. Keep the archive offline: it is the only saved copy of the browser-generated claim keys. Each `enrollment/SERIAL/` folder contains `enroll.toml`, `claim.key`, `deployment.json` and, when supplied, `config.template.toml`.
 4. Select **Run pending transactions** to register and fund claims. In your wallet, approve only transactions for your network and this batch.

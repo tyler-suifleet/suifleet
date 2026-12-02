@@ -10,10 +10,10 @@ Choose who can decrypt a new confidential release. Access policies do not grant 
 
 ## Steps
 
-1. Open **Access policies** and create a policy with a recognizable name.
+1. Open **Software**, expand **Who can open private releases** and create a policy with a recognizable name.
 2. Grant access to an activated device, a group you administer or a full Sui account address. A group grant follows the group's current membership.
 3. Review and sign the transaction. Refresh and confirm the grant appears.
-4. In **Deploy component**, select the policy when you upload a new confidential artifact and recipe. Changing the selected policy does not re-encrypt earlier releases.
+4. Select the policy when publishing a confidential version in **Software** or uploading a confidential file directly from **Updates**. Changing the selected policy does not re-encrypt earlier releases.
 5. Remove grants you no longer need, and review recipients before each new release.
 
 ## Expected result

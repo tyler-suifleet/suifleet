@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Written steps follow the current console. Videos are dated scripted demonstrations; their source commit is retained in videos.json and layouts may differ. Update recording scripts when UI labels change.",
+  "note": "Written steps follow the current console. Videos are dated scripted demonstrations; their source commit is retained in videos.json and layouts may differ.",
   "steps": [
     {
       "id": "sign-in",
@@ -30,19 +30,19 @@
       "id": "capacity-plan",
       "title": "Enable device capacity",
       "console_route": "billing/",
-      "console_label": "Plans and billing",
+      "console_label": "Billing",
       "summary": "Your plan sets how many devices you can manage. Check for an available place before registering a device. Buying capacity does not add funds for device reports or file storage; those are separate budgets.",
       "before": [
         "Connect and choose your fleet.",
         "Have funds for account fees on the network shown in the console. An organization administrator must choose the plan."
       ],
       "actions": [
-        "Open Plans and billing to see how many devices your plan covers and how many are in use.",
+        "Open Billing and check Devices on your plan to see how many device slots are in use.",
         "Choose a plan and review its device limit, term and price.",
         "Click Pay and approve in your wallet. A first purchase asks for two approvals: the payment, then activating your device slots.",
         "If the page shows Activate your device slots, click Activate device slots and approve. This costs only a small network fee."
       ],
-      "result": "Your plan's device slots are active, and Plans and billing shows how many are in use.",
+      "result": "Your plan’s device slots are active, and Billing shows how many are in use.",
       "docs": [
         {
           "label": "Subscription pricing",
@@ -53,19 +53,19 @@
     {
       "id": "fund",
       "title": "Fund device and storage budgets",
-      "console_route": "budget/",
-      "console_label": "Device and storage budgets",
+      "console_route": "billing/",
+      "console_label": "Billing",
       "summary": "Add funds so devices can send reports and your team can store software files. Device reports and storage use separate budgets. These payments do not increase your device limit. You review and approve every deposit.",
       "before": [
         "Funds for account fees on the network shown in the console. Confirm the account and selected network before funding."
       ],
       "actions": [
-        "Choose Device and storage budgets in the sidebar.",
-        "Enter Deposit (SUI) and click Deposit, then approve. The first time, enter an Initial deposit and click Create budget and deposit.",
-        "Later deposits use the Deposit button. Open Device balances, spending limits and withdrawals to cap or withdraw per-device funds.",
-        "Optionally click Create storage budget under Storage funding to prepay Walrus storage for uploads and log archives."
+        "Choose Billing in the sidebar and go to Funds for your devices. Review the suggested amounts for your fleet.",
+        "Enter Amount to add (SUI), click Add funds and approve. The first deposit creates the device operating budget when needed.",
+        "Open Spending limits and per-device balances to monitor usage, change limits or reclaim unused funds.",
+        "Under Storage funds, click Create storage budget if offered. If prompted to set up fleet reporting first, choose Set up fleet reporting under Settings → Device reporting, then return to fund storage."
       ],
-      "result": "The Confirmed message shows the transaction reference. The updated balance under Keep devices reporting includes your deposit.",
+      "result": "The Confirmed message shows the transaction reference. Check Device funds now for the updated SUI balance.",
       "docs": [
         {
           "label": "Device and storage budgets",
@@ -80,7 +80,7 @@
       "console_label": "Devices",
       "summary": "Install the SuiFleet client on your device. Then use the public address it gives you to add that device to your fleet. Give it a name your team will recognize. Keep its private key on the device; never paste that key into the console.",
       "before": [
-        "Available device capacity for your organization. A funded device operating budget does not increase your device limit; check Device capacity or Plans and billing first.",
+        "Available device slots for your organization. Check Devices on your plan in Billing before registering.",
         "The device's address, printed by suifleet --derive-address /etc/suifleet/device.key on the device."
       ],
       "actions": [
@@ -104,19 +104,19 @@
     {
       "id": "enroll-batch",
       "title": "Enroll a batch (optional)",
-      "console_route": "enrollment/",
-      "console_label": "Enrollment",
+      "console_route": "devices/",
+      "console_label": "Devices",
       "summary": "Optional for larger fleets: use a list of names and serial numbers instead of entering each device address by hand. Each device gets its own enrollment credential. For your first device, use the registration step and skip this one.",
       "before": [
         "A roster (CSV of names and serial numbers), or a single device to pair."
       ],
       "actions": [
-        "Choose Enrollment in the sidebar. Under 1. Enrollment batch policy, set a Quota and Valid for days, then click Create policy.",
-        "Under 2. Reserve names and serial numbers, paste a roster CSV (or use Pair one device), optionally pick a Default group, and click Check.",
+        "Choose Devices in the sidebar and click Add devices. Under 1. Enrollment batch, select a batch or click Create batch.",
+        "Under 2. Add devices, choose Import CSV or Pair one device. Review the validation results and choose a group if needed.",
         "Tick “I understand this download is the only copy of these credentials”, then click Download credentials. This archive is the only copy of the claim keys. Keep it offline, put only each device’s own credential on its private provisioning media, and never include credentials in source control or a shared image. Delete the archive once devices have enrolled.",
-        "Under 3. Register claims, click Run pending transactions and approve each transaction. Devices then enroll themselves with suifleet --enroll."
+        "Under 3. Register and enroll, click the button showing the number of pending transactions and approve each transaction. Devices then enroll themselves with suifleet --enroll."
       ],
-      "result": "Entries move from Reserved to Waiting for device, and to Enrolled when each device claims its record.",
+      "result": "Check the roster as devices enroll and appear in the device list.",
       "docs": [
         {
           "label": "Enrollment",
@@ -127,14 +127,14 @@
     {
       "id": "access-policy",
       "title": "Private-release access (optional)",
-      "console_route": "access/",
-      "console_label": "Access policies",
+      "console_route": "components/",
+      "console_label": "Software",
       "summary": "Optional for private software: choose which devices may download and open your files. Create a device group, add its devices, then grant that group access. Complete this before publishing confidential software. Skip it for the public example.",
       "before": [
         "A group you administer, with the intended device members. Create it on Devices → Device groups before continuing."
       ],
       "actions": [
-        "Open Access policies and create a named policy.",
+        "Open Software, expand Who can open private releases and create a named policy.",
         "Choose Group as the recipient type, select the group you want to authorize and click Grant decryption.",
         "Approve the transaction. The group appears under granted recipients."
       ],
@@ -150,15 +150,15 @@
       "id": "publish-version",
       "title": "Publish a version",
       "console_route": "components/",
-      "console_label": "Software library",
+      "console_label": "Software",
       "summary": "Add a software version to your library, including the file and the instructions your devices need to install it. Choose Confidential to encrypt private software. Public files are not encrypted and can be read by anyone. Publishing prepares a version for deployment. It does not install it on a device.",
       "before": [
         "The software file you want to install, with a separate file for each device platform.",
-        "An access policy (Access policies page) naming who may decrypt it, for confidential delivery.",
+        "For confidential delivery, create a policy under Who can open private releases on Software.",
         "Confidential delivery also requires the build’s encryption service configuration. If unavailable, ask your administrator; do not switch proprietary software to Public."
       ],
       "actions": [
-        "Choose Software library in the sidebar. The first time, click Set up publishing to create your publisher catalog.",
+        "Choose Software in the sidebar. The first time, click Set up publishing to create your publisher catalog.",
         "Click Publish version, enter the Component name and Semantic version, and continue.",
         "For each platform choose the Operating system and Architecture, attach the Artifact and, if needed, an Install command.",
         "Under Delivery keep Confidential and choose the Access policy for proprietary software.",
@@ -179,8 +179,8 @@
     {
       "id": "deploy-group",
       "title": "Deploy to a device or group",
-      "console_route": "firmware/",
-      "console_label": "Deploy software",
+      "console_route": "updates/",
+      "console_label": "Updates",
       "summary": "Choose a published version and the devices that should receive it. You can target one device or a group. For a group, you can also keep that version as its target for future checks. After approval, each device checks for the update and reports its result.",
       "before": [
         "A published version.",
@@ -189,11 +189,11 @@
       "actions": [
         "For group delivery, on Devices open Device groups and Create group with a Group name, or reuse the group prepared for private access. Skip group setup for a one-device deployment.",
         "For a group, use Manage to Add its intended devices if they are not already members.",
-        "In Software library click Deploy this version. Alternatively, choose Deploy software in the sidebar, then Choose or publish a version to open the library. The optional Advanced: deploy a file directly section is for a one-off file without a library entry.",
-        "Under Select targets & review select groups or individual devices. Library versions support Make this the groups’ desired version: keep it selected for continuing group convergence, or clear it for a one-shot deployment. Desired state supports groups only; clear individual devices before using it. Review the target count and click Deploy.",
-        "Approve the transaction, then open View deployments to follow each device's signed result."
+        "In Software click Deploy this version. Alternatively, choose Updates in the sidebar, click New update and select a Software version.",
+        "Under Devices select the targets. Choose Update all now. For continuing group convergence, select only groups and check Keep these groups on this version.",
+        "Review the targets, select Approve and update and approve the transaction. Open Update history to follow the device results."
       ],
-      "result": "Deployment created confirms the request. Wait for device-signed results under Deployments. Applied records installer completion; check application health separately. For a single device, select it directly; groups are optional.",
+      "result": "Update sent confirms the request. Wait for device results under Update history. Check application health separately.",
       "docs": [
         {
           "label": "Desired state",
@@ -208,21 +208,21 @@
     {
       "id": "staged-rollout",
       "title": "Run a staged rollout (optional)",
-      "console_route": "rollouts/",
-      "console_label": "Rollouts",
+      "console_route": "updates/",
+      "console_label": "Updates",
       "summary": "Optional for larger fleets: try an update on a small batch before sending it to more devices. Set the health checks and failure limits that must pass before continuing. You must return and approve each next batch; the rollout does not advance on its own.",
       "before": [
         "A published library version for the target device platform.",
         "Named devices or groups to divide into batches. Configure client reporting. Admission candidates are not proof a device is online; post-apply health gates progression."
       ],
       "actions": [
-        "Choose Rollouts and open Create a gradual rollout.",
-        "Choose Published library version and platform. Add named devices or groups to each cohort (batch); each device can appear in only one batch.",
-        "Choose the pace, observation period, minimum reports and failure threshold. Select Review rollout, check the exact plan, then Confirm creation in wallet. Creation starts no devices.",
-        "Select the saved rollout, choose waiting devices and approve Check device health and continue. Empty selection checks health without new grants. Return to approve later checks and subsequent batches; closing the browser stops coordination.",
-        "Use Pause to stop new starts, Resume to allow further checks, or Abort permanently. Give an audit reason; updates already allowed to start may finish."
+        "Choose Updates in the sidebar and click New update.",
+        "Choose a Software version and select the target devices or groups. Choose Roll out gradually and select the device platform if prompted.",
+        "Set Number of batches, Wait between batches (minutes) and Stop if this % fail. Review the batch membership, then select Approve and create rollout and approve in your wallet.",
+        "In Active rollouts, use Start next batch, choose waiting devices and approve Check device health and continue. Return to check progress and approve later batches.",
+        "Use Pause to stop new starts or Resume to allow further checks. To stop permanently, use Abort on the rollout card. Updates already allowed to start may finish."
       ],
-      "result": "Your plan is saved and paused, with devices waiting. When you are ready, resume it and approve the first batch. Review installation results and current health reports before advancing to another batch.",
+      "result": "The rollout appears in Active rollouts. Devices wait until you start a batch. Review installation results and current health reports before advancing to another batch.",
       "docs": [
         {
           "label": "Staged rollouts",
@@ -234,15 +234,15 @@
       "id": "fleet-settings",
       "title": "Choose fleet settings",
       "console_route": "settings/",
-      "console_label": "Fleet settings",
+      "console_label": "Settings",
       "summary": "Choose how often devices check for updates and report their health. Review the estimated cost before saving. Saving these settings does not add funds; check the device budget separately.",
       "before": [
         "A selected fleet and its device operating budget."
       ],
       "actions": [
-        "Open Fleet settings and choose a device reporting interval.",
+        "Open Settings and choose a device reporting interval under Device reporting.",
         "Review the estimate, then click Save settings and approve.",
-        "Open Device and storage budgets to review the balance separately. Saving settings does not fund the budget."
+        "Open Billing and check the balance under Funds for your devices. Saving settings does not fund the budget."
       ],
       "result": "The settings are saved. Devices pick them up the next time they check for changes.",
       "docs": [

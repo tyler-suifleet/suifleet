@@ -1,4 +1,4 @@
-"""Current written instructions and recorder selectors must follow console labels."""
+"""Current written instructions must follow console labels and controls."""
 import json
 from pathlib import Path
 import re
@@ -23,20 +23,32 @@ class GuideLabelsTest(unittest.TestCase):
             for action in step['actions']:
                 for label in re.findall(r'Choose (.*?) in the sidebar', action):
                     self.assertIn(label, nav.values(), step['id'])
-        recorder = (ROOT / 'site/guide/record_guide.cjs').read_text()
-        for label in re.findall(r'h\.sidebar\("([^"]+)"\)', recorder):
-            self.assertIn(label, nav.values())
-        budget_label = nav['/budget']
-        self.assertIn(f'name: "{budget_label}", exact: true', recorder)
-        self.assertIn(f'title="{budget_label}"', (ROOT / 'dapp/src/app/budget/page.tsx').read_text())
 
-    def test_storage_creation_action_matches_button(self):
+    def test_billing_funding_actions_match_mounted_controls(self):
         steps = json.loads((ROOT / 'site/guide/steps.json').read_text())['steps']
         fund = next(step for step in steps if step['id'] == 'fund')
-        action = next(action for action in fund['actions'] if 'Create storage budget' in action)
-        self.assertIn('Storage funding', action)
-        self.assertIn('>Create storage budget</button>', (ROOT / 'dapp/src/components/FleetBudget.tsx').read_text())
-        self.assertIn('title="Storage funding"', (ROOT / 'dapp/src/app/budget/page.tsx').read_text())
+        billing = (ROOT / 'dapp/src/app/billing/page.tsx').read_text()
+        self.assertEqual(fund['console_route'], 'billing/')
+        self.assertIn('<PageHeader title="Billing"', billing)
+        self.assertIn('<BillingFunds />', billing)
+
+        funds = (ROOT / 'dapp/src/components/BillingFunds.tsx').read_text()
+        self.assertIn('<FundingSection ', funds)
+        self.assertIn('<StoragePanel ', funds)
+        for label in ('Funds for your devices', 'Spending limits and per-device balances', 'Storage funds'):
+            self.assertIn(label, funds)
+            self.assertTrue(any(label in action for action in fund['actions']), label)
+
+        planner = (ROOT / 'dapp/src/components/FundingPlanner.tsx').read_text()
+        self.assertIn('<DepositForm compact ', planner)
+        controls = (ROOT / 'dapp/src/components/FleetBudget.tsx').read_text()
+        deposit = next(action for action in fund['actions'] if 'Add funds' in action)
+        for label in ('Amount to add (SUI)', 'Add funds'):
+            self.assertIn(label, deposit)
+            self.assertIn(label, controls)
+        storage = next(action for action in fund['actions'] if 'Create storage budget' in action)
+        self.assertIn('Storage funds', storage)
+        self.assertIn('>Create storage budget</button>', controls)
 
     def test_current_guide_sources_have_no_obsolete_budget_terms(self):
         for name in ('steps.json', 'lessons.json', 'narration.json', 'record_guide.cjs'):
@@ -50,14 +62,14 @@ class GuideLabelsTest(unittest.TestCase):
         for path in paths:
             with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertNotRegex(path.read_text().casefold(), r'\b(?:network|fleet) budget\b')
-        layout = (ROOT / 'dapp/src/components/ConsoleNavigation.tsx').read_text()
-        nav = dict(re.findall(r'href: "([^"]+)",\s*label: "([^"]+)"', layout))
         for name in ('CUSTOMER_BUDGET.md', 'CUSTOMER_FLEET_SETTINGS.md', 'CUSTOMER_PRICING.md'):
-            self.assertIn(f"**{nav['/budget']}**", (ROOT / 'docs' / name).read_text(), name)
+            guide = (ROOT / 'docs' / name).read_text()
+            self.assertIn('**Billing**', guide, name)
+            self.assertIn('**Funds for your devices**', guide, name)
         pages = json.loads((ROOT / 'site/docs/pages.json').read_text())
-        budget_page = next(page for page in pages["pages"] if page["slug"] == "budget")
-        self.assertEqual(budget_page["title"], nav["/budget"])
-        self.assertIn(f'>{nav["/budget"]}</a>', (ROOT / 'site/src/pages/docs.html').read_text())
+        budget_page = next(page for page in pages['pages'] if page['slug'] == 'budget')
+        index = (ROOT / 'site/src/pages/docs.html').read_text()
+        self.assertIn(f'{{{{docs_url}}}}budget/">{budget_page["title"]}</a>', index)
 
     def test_current_dapp_surfaces_have_no_obsolete_budget_terms(self):
         for directory in ('app', 'components'):

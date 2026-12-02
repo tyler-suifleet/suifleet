@@ -92,8 +92,16 @@ class DocsTest(unittest.TestCase):
 
     def test_handover_guide_matches_console_controls(self):
         guide = (build.ROOT / "docs/CUSTOMER_HANDOVER.md").read_text()
-        console = (build.ROOT / "dapp/src/app/handover/page.tsx").read_text()
-        for label in ["Administration", "Choose what to transfer",
+        settings = (build.ROOT / "dapp/src/app/settings/page.tsx").read_text()
+        navigation = (build.ROOT / "dapp/src/components/ConsoleNavigation.tsx").read_text()
+        self.assertRegex(navigation, r'href: "/settings",\s*label: "Settings"')
+        self.assertIn('id: "advanced", title: "Advanced"', settings)
+        self.assertRegex(settings, r'id="transfer-ownership"[^>]*>\s*{advancedOpened && <TransferOwnership />}')
+        for label in ["Settings", "Advanced"]:
+            self.assertIn(f"**{label}**", guide)
+
+        console = (build.ROOT / "dapp/src/components/TransferOwnership.tsx").read_text()
+        for label in ["Transfer fleet ownership", "Choose what to transfer",
                       "New administrator’s account address", "Resources you manage",
                       "Advanced: specify additional resources", "Additional resource list",
                       "Create transfer request", "Transfer reference", "Review transfer",
@@ -103,7 +111,7 @@ class DocsTest(unittest.TestCase):
                 self.assertIn(label, console)
         self.assertIn("Transfer next N resources", guide)
         self.assertIn("Transfer next {Math.min(pending.length, 16)} resources", console)
-        for stale in ["Fleet handover", "Handover ID", "Confirm as recipient", "**Finish**"]:
+        for stale in ["**Administration**", "Fleet handover", "Handover ID", "Confirm as recipient", "**Finish**"]:
             self.assertNotIn(stale, guide)
 
     def test_links_fail_on_missing_page_and_anchor(self):
