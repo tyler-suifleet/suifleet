@@ -344,6 +344,25 @@
     "https://docs.suifleet.io/",
     "https://docs.suifleet.io/budget/"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "Funding planner typed numbers, 10,000 devices, 2-year logs; simpler dashboard",
+   "source_revision": "8443e0849635b1e035467ab7ea109f3a5a0293a3",
+   "release_sha256": {
+    "app": "6762aa1b57ff241269def73fe1818b2d6fce81ffc086774fe68bd16deee37040"
+   },
+   "deployments": {
+    "app": "https://1106cebf.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/get-started/",
+    "https://app.suifleet.io/billing/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
