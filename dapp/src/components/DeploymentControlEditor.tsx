@@ -18,13 +18,16 @@ export function ControlEditor({ control, recurring = null, recurringSupported = 
   const dateFields = [["not_before_ms", "Not before"], ["expires_ms", "Expires"], ["window_start_ms", "Window start"], ["window_end_ms", "Window end"]] as const;
   return <div className="py-3 text-xs space-y-2 text-gray-700">
     <p role="status">{controlReason(control, Date.now(), recurring)}</p>
-    <p>Cancellation/pause/expiry stop admission. An admitted apply finishes; they never roll it back. Device deferral reasons and advance notices are recorded in its journal/log.</p>
-    <p>Extending an expired schedule cannot reopen admission on devices that already observed expiry. Create a new deployment to reach the whole fleet.</p>
-    <p>Not before: {displayTime(control.not_before_ms)} · Expires: {displayTime(control.expires_ms)} · Window: {displayTime(control.window_start_ms)} – {displayTime(control.window_end_ms)} · Notice: {Number(control.notice_ms) / 1000}s</p>
+    <p>Pausing or cancelling stops devices that haven't started yet. Devices already updating finish; nothing is rolled back.</p>
+    {(control.not_before_ms !== "0" || control.expires_ms !== "0" || control.window_start_ms !== "0" || control.notice_ms !== "0") && <p>Schedule: {[
+      control.not_before_ms !== "0" && `starts ${displayTime(control.not_before_ms)}`,
+      control.expires_ms !== "0" && `ends ${displayTime(control.expires_ms)}`,
+      control.window_start_ms !== "0" && `daily window ${displayTime(control.window_start_ms)} – ${displayTime(control.window_end_ms)}`,
+      control.notice_ms !== "0" && `${Number(control.notice_ms) / 60000} min notice`].filter(Boolean).join(" · ")}</p>}
     {canEdit && control.state !== 2 && <div className="flex gap-3">
-      <button disabled={pending} onClick={() => send({ ...control, state: control.state === 1 ? 0 : 1 })}>{control.state === 1 ? "Resume" : "Pause"}</button>
-      <button disabled={pending} onClick={() => { if (confirm("Permanently cancel admission? Already admitted applies may finish.")) send({ ...control, state: 2 }); }}>Cancel permanently</button>
-      <button disabled={pending} onClick={() => setEditing(!editing)}>Edit schedule / notice</button>
+      <button className="rounded border border-slate-300 px-2 py-1" disabled={pending} onClick={() => send({ ...control, state: control.state === 1 ? 0 : 1 })}>{control.state === 1 ? "Resume" : "Pause"}</button>
+      <button disabled={pending} onClick={() => { if (confirm("Cancel this update for devices that haven't started? Devices already updating will finish.")) send({ ...control, state: 2 }); }}>Cancel update</button>
+      <button className="rounded border border-slate-300 px-2 py-1" disabled={pending} onClick={() => setEditing(!editing)}>Edit schedule</button>
     </div>}
     {editing && <form className="flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
       {dateFields.map(([field, label]) => <label key={field}>{label} (UTC)
@@ -43,5 +46,5 @@ export function ControlEditor({ control, recurring = null, recurringSupported = 
 function displayTime(value: string) {
   if (value === "0") return "unset";
   const time = new Date(Number(value));
-  return Number.isNaN(time.getTime()) ? `UTC milliseconds ${value}` : time.toISOString();
+  return Number.isNaN(time.getTime()) ? "unknown" : time.toLocaleString();
 }

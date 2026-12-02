@@ -15,12 +15,12 @@ const { ObjectError } = appRequire("@mysten/sui/client");
   assert.equal(tx.commands[0].MoveCall.function, "set_control");
   assert.equal(tx.commands[0].MoveCall.arguments.length, 7);
   assert.match(c.controlReason(valid, 9), /Scheduled/);
-  assert.match(c.controlReason(valid, 19), /Outside maintenance/);
+  assert.match(c.controlReason(valid, 19), /Waiting for the maintenance window/);
   assert.match(c.controlReason(valid, 20), /advance notice/);
-  assert.match(c.controlReason(valid, 80), /Outside maintenance/);
-  assert.match(c.controlReason(valid, 100), /Expired/);
+  assert.match(c.controlReason(valid, 80), /Waiting for the maintenance window/);
+  assert.match(c.controlReason(valid, 100), /Ended/);
   assert.match(c.controlReason({ ...valid, state: 1 }, 30), /Paused/);
-  assert.match(c.controlReason({ ...valid, state: 2 }, 30), /Cancelled permanently/);
+  assert.match(c.controlReason({ ...valid, state: 2 }, 30), /Cancelled/);
   for (const bad of [{state:3}, {expires_ms:"10"}, {window_end_ms:"20"}, {notice_ms:"604800001"}, {expires_ms:"-1"}, {expires_ms:"18446744073709551616"}]) {
     assert.throws(() => c.buildDeploymentControlTx("0x42", {...valid,...bad}));
   }

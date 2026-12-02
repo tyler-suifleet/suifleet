@@ -34,7 +34,7 @@ export function RecurringEditor({ control, recurring, supported, canEdit, pendin
   // A stored window devices cannot evaluate (for example a miscased zone) never admits.
   try { if (shown) { validateRecurring(shown); upcoming = nextAdmissionWindows(shown, control, Date.now()); } }
   catch (error) { upcomingError = error instanceof Error ? error.message : String(error); }
-  if (!supported && !recurring) return <p>Recurring weekly windows need the upgraded package; regenerate the manifest after it is published.</p>;
+  if (!supported && !recurring) return null;
   return <div className="space-y-1" aria-label="Recurring maintenance window">
     <p>Recurring window: {recurring
       ? <>{recurring.slots.map(describeSlot).join("; ")} ({recurring.timezone})</>
