@@ -291,6 +291,32 @@
     "https://app.suifleet.io/console-release.json"
    ],
    "summary": "Data page: remove usage/retention/help/access-log sections (one usage line in footer); retention picker in weeks/months/years; fleet menu drops device count"
+  },
+  {
+   "date": "2026-12-01",
+   "scope": "app",
+   "change": "Data page as a compact table with per-row info; fleet menu shows the fleet name without a redundant organization prefix",
+   "source_revision": "1913cc5c647c2f0d8f12601e4bd86f6d6763b600",
+   "release_sha256": {
+    "app": "e0c57160c6268388cce340f9fa1c64243465f695b3ee1038b657090730b44631"
+   },
+   "deployments": {
+    "app": "https://cded6ee1.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "docs_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/",
+    "https://app.suifleet.io/updates/",
+    "https://app.suifleet.io/devices/",
+    "https://app.suifleet.io/billing/",
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/settings/",
+    "https://app.suifleet.io/get-started/",
+    "https://app.suifleet.io/budget/",
+    "https://app.suifleet.io/console-release.json"
+   ],
+   "summary": "Console reorganized into eight pages (Updates, Devices redesign, Billing funds, redirects), slider funding planner, plain-language status, device log files on Data"
   }
  ]
 }
