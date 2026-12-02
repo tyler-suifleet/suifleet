@@ -27,13 +27,34 @@ const opaque=loader()('lib/opaque-data.ts'),vectors=require('../interfaces/seal-
    assert.equal(requests,before,'tamper/scope refusal before requesting keys');
    await assert.rejects(opaque.openDataItem(bytes,f.config,f.device,anchor,{...index,key:'forged'},open),/metadata/);
  }
+ const {verifyPersonalMessageSignature}=await import(pathToFileURL(appRequire.resolve('@mysten/sui/verify')));
+ const bundles=new Set(['logs','diagnostics','crash']),seen=[],records=[];
  for(const [stream,items] of Object.entries(parts)) {
-   assert.deepEqual(Buffer.from(opaque.assembleDataItems(items)),Buffer.from(f.expected[stream.split('/')[0]],'base64'));
+   const name=stream.split('/')[0];
+   if(bundles.has(name)) {
+     // Device log files: a signed fleet-data envelope in a reserved stream.
+     const index=items[0].index;
+     assert.equal(index.content_type,`application/vnd.suifleet.${name}+json`);
+     assert.match(index.key,new RegExp(`^${name}_\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}Z\\.json$`));
+     const file=Buffer.from(opaque.assembleDataItems(items)),envelope=JSON.parse(file.toString());
+     assert.equal(Number(index.total_size),file.length);
+     const message=Buffer.from(envelope.message,'base64'),archive=JSON.parse(message.toString());
+     const key=await verifyPersonalMessageSignature(message,envelope.signature);
+     assert.equal(BigInt(key.toSuiAddress()),BigInt(archive.signer));
+     assert.equal(archive.kind,'fleet-data');assert.equal(archive.reason,name);assert.equal(BigInt(archive.device_id),BigInt(f.device));
+     assert.ok([1,2].includes(archive.schema)&&!archive.items&&!archive.previous_head);
+     seen.push(name);records.push(...archive.records.map(r=>[name,r.line]));continue;
+   }
+   assert.deepEqual(Buffer.from(opaque.assembleDataItems(items)),Buffer.from(f.expected[name],'base64'));
    assert.throws(()=>opaque.assembleDataItems(items.map(p=>({...p,bytes:Uint8Array.from(p.bytes)}))),/Unverified|provenance/);
    assert.throws(()=>opaque.assembleDataItems(items.map((p,n)=>n? p:{...p,index:{...p.index,key:'forged'}})),/provenance/);
    if(items[0].bytes.length){items[0].bytes[0]^=1;assert.throws(()=>opaque.assembleDataItems(items),/provenance/);items[0].bytes[0]^=1;}
    if(items.length>1)assert.throws(()=>opaque.assembleDataItems(items.slice(1)),/Incomplete/);
  }
- assert.deepEqual([...new Set(Object.keys(parts).map(k=>k.split('/')[0]))].sort(),Object.keys(f.expected).sort());
+ assert.deepEqual([...new Set(Object.keys(parts).map(k=>k.split('/')[0]).filter(s=>!bundles.has(s)))].sort(),Object.keys(f.expected).sort());
+ for(const [name,lines] of Object.entries(f.bundles??{})) {
+   assert.ok(seen.includes(name),`missing ${name} file`);
+   for(const line of lines)assert.ok(records.some(([s,l])=>s===name&&l.includes(line)),`${name} files carry ${line}`);
+ }
  console.log('PASS native signatures/Seal ciphertext independently decrypted with pinned SDK; raw binary/text, chunk assembly, signed metadata, pre-key ciphertext/scope/epoch tamper refusal');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -110,8 +110,8 @@ is not a way to discard an already formed batch.
 Each collection pass takes up to16 messages /384 KiB of raw bytes per stream
 (the first message can exceed that byte target and is chunked). Multiple messages
 share the next archive batch, subject to the16-chunk/8 KiB index limits. At most
-16 small messages per archive cadence can drain when descriptors fit; alternating
-log batches can halve that rate. Configure cadence and quotas to exceed input
+16 small messages per archive cadence can drain when descriptors fit; routine
+`logs` files share those 16 slots. Configure cadence and quotas to exceed input
 rate; there is no unbounded-throughput promise.
 The stream's own disk reservation is additional to the opaque queue bound.
 
@@ -140,9 +140,55 @@ DeviceData, Anchor and legacy APIs/layouts are unchanged. Resolve ItemKey,
 DataItem and ReadGrantKey from the actual introduction-package origin table;
 never borrow FleetData's older origin after upgrade.
 
-Urgent diagnostics/crashes retain log priority. If both routine queues remain
-nonempty, opaque and log batches alternate; their shared cadence can therefore
-halve opaque throughput. Fairness is persisted across restart.
+With `opaque=true`, device logs, diagnostics and crash reports are ordinary files
+in this queue (next section) rather than separate fleet-wide archives, so there is
+no log/opaque alternation. Diagnostics and crash files are published first, in
+their own batches on the emergency cadence.
+
+## Device logs, diagnostics and crash files
+
+When `opaque=true`, the daemon writes its log/diagnostics/crash bundles as files
+in three **reserved streams**: `logs`, `diagnostics` and `crash`. Components cannot
+`data_put` into these names; a `walrus_streams` entry using one is skipped with a
+warning (it stays in local custody) instead of failing an existing config.
+
+| Stream | Anchor kind / cadence | Produced when | Content type |
+|---|---|---|---|
+| `logs` | 0, batch interval | routine batch with spooled log lines or a changed shadow snapshot | `application/vnd.suifleet.logs+json` |
+| `diagnostics` | 1, emergency interval | `request_seq` on chain exceeds the last answered request | `application/vnd.suifleet.diagnostics+json` |
+| `crash` | 2, emergency interval | a new broken/backoff component fingerprint | `application/vnd.suifleet.crash+json` |
+
+- **Name (`key`)**: `<stream>_YYYY-MM-DDTHH-MM-SSZ.json`, UTC from the chain clock
+  when produced, e.g. `logs_2026-12-01T19-45-07Z.json`.
+- **Content**: exactly the signed envelope the legacy archive encrypted,
+  `{"message":"<base64 canonical archive JSON>","signature":"<base64 Sui personal-message signature>"}`.
+  The message is the fleet-data archive schema 1 (or 2 with shadows): `kind:"fleet-data"`,
+  `reason` equal to the stream, `chain_identifier`, `registry`, `fleet_id`, `device_id`,
+  `signer`, `seq` (batch sequence at production), `observed_ms`, `dropped_lines`,
+  `records[{source,line}]` and optional `shadows`. Diagnostics/crash files end with a
+  `daemon` record naming the trigger. A reader verifies the personal-message
+  signature over the decoded message bytes and that the recovered address equals
+  `signer`, then checks the bindings, in addition to the per-chunk `fleet-opaque`
+  signature and digests every data file already carries.
+- **Size**: a bundle targets one batch (16 chunks, 384 KiB) by holding whole log
+  batches; `total_size`/`size` are the file's bytes like any other item. Only an
+  oversized single log batch or shadow snapshot spills into later batches of the
+  same kind.
+- **Encryption**: the scoped device/stream identity above, so `set_read_grant` can
+  share `logs`, `diagnostics` or `crash` separately. The batch's fleet-policy
+  schema 4 manifest only names patches.
+- **Once per request**: a durable hand-off journal moves the bundle into custody,
+  then deletes its spooled log batches and records the answered `request_seq`/crash
+  fingerprint. A queued unanswered file is published before another is produced,
+  so one request or crash yields at most one outstanding file. A routine batch
+  never marks a waiting crash answered.
+- **Cadence**: each batch carries files of one kind. Diagnostics precede crashes;
+  a closed emergency slot never blocks routine data, and routine app files share
+  kind 0 with `logs`. Kind 1/2 registration with `stream_retention=true` needs
+  retention configured for those kinds, as before.
+- **Dropped for files**: compact history (`previous_head`, schema 3) and the
+  fleet-wide log archive for these batches. Without `opaque=true` the legacy
+  archive path (including compact history and Quilt log patches) is unchanged.
 
 Opaque batches use permanent anchors even if log `compact_history=true`.
 The independent index requires permanent metadata; it does not inherit compact
@@ -199,7 +245,8 @@ availability and immutable index after decryption; failure wipes returned buffer
 Parsed JavaScript strings remain subject to browser garbage collection; this is
 not a guarantee of complete plaintext erasure from browser memory.
 It never requires decrypting another stream or the fleet-wide batch manifest.
-Use this opaque reader for generic items; `fetchVerifiedArchive` remains log-only
+Use this opaque reader for generic items and, with `opaque=true`, for device
+log/diagnostics/crash files; `fetchVerifiedArchive` reads legacy log archives only
 and intentionally refuses opaque patches. SF-140 owns their UI integration.
 `openDataItem` is the lower-level cryptographic verifier; callers that use it
 directly must supply a trusted current index/anchor. `assembleDataItems` accepts

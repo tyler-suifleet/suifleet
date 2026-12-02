@@ -99,8 +99,13 @@ def run(binary,shim_binary,stream_retention=False):
                 # A second batch may contain items enqueued after first formation.
                 while json.loads(queue.read_text())['entries']:
                     count=len(sim.anchors);sim.clock+=86400000;process=start();recovered(lambda:len(sim.anchors)==count+1,'next batch anchor');recovered(lambda:not pending.exists(),'next batch retirement');stop()
+                # A diagnostics request is answered once by a "diagnostics" file on the emergency cadence (kind 1).
+                sim.request_seq=1;sim.clock+=86400000;process=start()
+                recovered(lambda:any(a['kind']==1 for a in sim.anchors),'diagnostics anchor');recovered(lambda:not pending.exists(),'diagnostics retirement')
+                time.sleep(3);stop()
+                assert sum(a['kind']==1 for a in sim.anchors)==1,'one diagnostics file per request'
                 fixture=root/'opaque.json';fixture.write_text(json.dumps({'manifest':manifest,'config':dict(schema=1,chainIdentifier=sim.chain,registryId=fleet.object_id(ota.REGISTRY),packageId=fleet.object_id(fleet.PACKAGE),typeOrigin=fleet.object_id(fleet.PACKAGE),fleetId=fleet.object_id(fleet.FLEET),budgetId=fleet.object_id(budget.BUDGET),storageId=fleet.object_id(fleet.STORAGE)),
-                    'device':fleet.object_id(ota.DEVICE),'anchors':sim.anchors,'index':{f'{seq}/{n}':b.hex() for (seq,n),b in sim.opaque_items.items()},'patches':{a['blob_object_id']:json.loads((sim.upload_dir/(a['blob_object_id']+'-items.json')).read_text()) for a in sim.anchors},'expected':{'sensor':base64.b64encode(binary_data).decode(),'text':base64.b64encode(text).decode(),'durable':base64.b64encode(stream_expected).decode()}}))
+                    'device':fleet.object_id(ota.DEVICE),'anchors':sim.anchors,'index':{f'{seq}/{n}':b.hex() for (seq,n),b in sim.opaque_items.items()},'patches':{a['blob_object_id']:json.loads((sim.upload_dir/(a['blob_object_id']+'-items.json')).read_text()) for a in sim.anchors},'expected':{'sensor':base64.b64encode(binary_data).decode(),'text':base64.b64encode(text).decode(),'durable':base64.b64encode(stream_expected).decode()},'bundles':{'logs':['suifleet'],'diagnostics':['Owner/support diagnostic request observed']}}))
                 subprocess.run(['node','scripts/verify_opaque_native.cjs',str(fixture)],check=True)
                 process=start();fleet.wait(lambda:socket.exists());description=Client(str(socket)).request('stream_describe',topic='durable');stop()
                 assert description['exported']==stream_result['sequence'],description
@@ -110,10 +115,12 @@ def run(binary,shim_binary,stream_retention=False):
                     if value[17:24]==b'durable':durable_batches[seq]=durable_batches.get(seq,0)+1
                 assert sum(durable_batches.values())==6,durable_batches
                 assert max(durable_batches.values())>1,'multiple stream messages must share a batch'
-                assert any(not any(p['identifier'].startswith('data-') for p in json.loads((sim.upload_dir/(a['blob_object_id']+'-items.json')).read_text())) for a in sim.anchors),'routine logs get a batch between opaque batches'
+                # Routine logs are ordinary files in the reserved "logs" stream (kind 0).
+                assert any(value[16]==4 and value[17:21]==b'logs' for value in sim.opaque_items.values()),'routine logs arrive as a logs file'
+                assert all(a['kind'] in (0,1) for a in sim.anchors),'logs and app files use the batch cadence, diagnostics kind 1'
                 if stream_retention:
                     assert len(sim.stream_writes)==len(sim.registered), 'every purchased opaque/log batch uses stream retention'
-                    assert set(sim.stream_writes)=={0},sim.stream_writes
+                    assert set(sim.stream_writes)=={0,1},sim.stream_writes
                 else:
                     assert not sim.stream_writes, 'legacy registration remains unchanged'
                 assert not sim.errors,sim.errors
