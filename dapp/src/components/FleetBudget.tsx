@@ -278,6 +278,9 @@ export function BudgetManager() {
         const a = accounts.data?.[index];
         const usage = a ? periodUsage(a, now) : undefined;
         const target = a ? a.limits.periodAllowance * BigInt(2) : BigInt(0);
+        // Refill toward two period allowances, but never ask for more than the budget holds unallocated.
+        const shortfall = a && target > a.reserve ? target - a.reserve : BigInt(0);
+        const refill = shortfall < budget.balance ? shortfall : budget.balance;
         return <tr key={device.objectId} className="border-t">
           <td className="p-1">{device.name}{a?.suspended ? " (suspended)" : ""}</td>
           <td className="p-1">{a ? sui(a.reserve) : "not enrolled"}</td>
@@ -285,7 +288,7 @@ export function BudgetManager() {
           <td className="p-1">{a ? `${usage!.draws}/${a.limits.maxDrawsPerPeriod}` : ""}</td>
           <td className="p-1">{a ? sui(a.totalDrawn) : ""}</td>
           <td className="p-1 space-x-2">{a ? <>
-            <button type="button" className="underline" disabled={pending || a.reserve >= target} onClick={() => void submit(() => buildFundReserveTx(budget.id, budget.capId, a.accountId, target - a.reserve))}>Refill reserve</button>
+            <button type="button" className="underline" disabled={pending || refill <= BigInt(0)} title={refill > BigInt(0) && refill < shortfall ? `Adds ${sui(refill)}, all the budget's unallocated funds` : undefined} onClick={() => void submit(() => buildFundReserveTx(budget.id, budget.capId, a.accountId, refill))}>Refill reserve</button>
             <button type="button" className="underline" disabled={pending || a.reserve === BigInt(0)} onClick={() => void submit(() => buildReclaimReserveTx(budget.id, budget.capId, a.accountId, a.reserve))}>Reclaim reserve</button>
             <button type="button" className="underline" disabled={pending} onClick={() => void submit(() => buildFundDeviceTx(budget.id, budget.capId, a.accountId, a.limits.floatCap))}>Send float</button>
             <button type="button" className="underline" disabled={pending} onClick={() => void submit(() => buildSetDeviceSuspendedTx(budget.id, budget.capId, a.accountId, !a.suspended))}>{a.suspended ? "Resume" : "Suspend"}</button>
