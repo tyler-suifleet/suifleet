@@ -443,7 +443,7 @@ function DeviceDetail({ device: d, health, groups, devices, deployments, busy, r
       {tab === "services" && <DeviceServices device={d.objectId} health={health} />}
       {tab === "data" && <section className={`${card} p-5`}>
         <h3 className="text-sm font-semibold text-slate-900">Logs and diagnostics</h3>
-        <p className="mt-2 text-sm text-slate-600">Logs, diagnostics, crash reports and files this device uploaded. They are encrypted; opening one checks the device’s signature and decrypts it in your browser.</p>
+        <p className="mt-2 text-sm text-slate-600">Logs and files this device uploaded. They are encrypted; opening one checks the device’s signature and decrypts it in your browser.</p>
         <Link href={deviceHref("/data/", d.objectId)} className={`${secondaryButton} mt-4`}>Logs and diagnostics</Link>
       </section>}
       {tab === "settings" && <>

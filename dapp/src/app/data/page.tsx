@@ -278,7 +278,7 @@ export default function FleetDataPage() {
   const hide=(onClick:()=>void)=><button className={button} aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={onClick}>Hide</button>;
   const when=(ms:number)=>ms?new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
   return <div className="space-y-3">
-    <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
+    <PageHeader title="Data" subtitle="Logs and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
     {!DATA_CONFIG ? <ReportingReadiness /> : !account ? <p className={card}>Connect a wallet to see this fleet&apos;s uploads.</p> : <>
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Uploads">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-sm" aria-label="Upload filters">
