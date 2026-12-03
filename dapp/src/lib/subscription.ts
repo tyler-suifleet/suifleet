@@ -2,7 +2,7 @@ import { bcs } from '@mysten/sui/bcs';
 import type { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction, coinWithBalance } from '@mysten/sui/transactions';
 import { normalizeStructTag } from '@mysten/sui/utils';
-import { moveType, normalizeId, requireManifest, subscriptionCoin, treasuryPayee, verifyDeployment } from './deployment-manifest';
+import { moveType, normalizeId, requireManifest, subscriptionCoin, treasuryPayee, verifyDeployment, verifyDeploymentForReads } from './deployment-manifest';
 import { subscription_OfferBcs, subscription_AccountBcs, subscription_DepositedBcs, subscription_CollectedBcs, subscription_RefundedBcs, subscription_PlanChangedBcs } from './fleet-protocol';
 import { readCustomerEntitlement } from './customer-entitlements';
 import { incrementalEvents } from './event-history';
@@ -70,14 +70,14 @@ export function validateOffer(o: Offer, q: Quote, now = Date.now()) {
   return { usd, total, annual, descriptor: c };
 }
 export async function readOffer(client: SuiGrpcClient, q: Quote) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { object } = await client.getObject({ objectId: normalizeId(q.offerId), include: { content: true } });
   if (normalizeStructTag(object.type) !== normalizeStructTag(`${moveType('subscription::Offer')}<${coin(q.symbol).coin_type}>`) || object.owner.$kind !== 'Immutable') throw Error('Expected an immutable offer in the pinned coin');
   const offer = subscription_OfferBcs.parse(object.content);
   return { offer, ...validateOffer(offer, q) };
 }
 export async function readAccount(client: SuiGrpcClient, id: string, symbol: Symbol, customerId?: string) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { object } = await client.getObject({ objectId: normalizeId(id), include: { content: true } });
   if (normalizeStructTag(object.type) !== normalizeStructTag(`${moveType('subscription::Account')}<${coin(symbol).coin_type}>`) || object.owner.$kind !== 'Shared') throw Error('Expected a shared subscription account in the pinned coin');
   const account = subscription_AccountBcs.parse(object.content);
@@ -187,7 +187,7 @@ export async function verifyPlan(client: SuiGrpcClient, digest: string, customer
   return current;
 }
 export async function history(client: SuiGrpcClient, accountId: string): Promise<Receipt[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const result: Receipt[] = [];
   const dates = new Map<string, number | null>();
   for (const [kind, codec] of [['Deposited', subscription_DepositedBcs], ['Collected', subscription_CollectedBcs], ['Refunded', subscription_RefundedBcs]] as const) {
@@ -224,7 +224,7 @@ export function receiptsCsv(rows: Receipt[], company: string, address: string, t
 
 /** Optional display only; lookup never supplies an address or changes a PTB. */
 export async function treasuryLabel(client: SuiGrpcClient) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const address = treasuryPayee();
   const { data: { name } } = await client.defaultNameServiceName({ address });
   return name === 'suifleet.sui' ? name : undefined;

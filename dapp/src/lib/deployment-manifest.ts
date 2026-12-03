@@ -124,9 +124,14 @@ export function moveType(name: typeof PASSKEY_TYPES[number] | typeof SUBSCRIPTIO
   const m = requireManifest();
   return `${normalizeId(m.type_origins[name])}::${name}`;
 }
-// Recheck before each operation. In a browser tab a successful proof is shared for
-// PROOF_REUSE_MS (concurrent page reads share one check); a reset is noticed after that.
+// Recheck before each operation: always fresh, so a network reset is caught before anything is signed.
 export async function verifyDeployment(client: SuiGrpcClient, m = requireManifest()): Promise<void> {
+  return verifyDeploymentNow(client, m);
+}
+
+/** For read-only screens: in a browser tab a successful proof is shared for PROOF_REUSE_MS so one
+ * page load does not repeat it dozens of times. Never use before building or signing a transaction. */
+export async function verifyDeploymentForReads(client: SuiGrpcClient, m = requireManifest()): Promise<void> {
   if (!shareReads()) return verifyDeploymentNow(client, m);
   return cachedRead(client, `deployment:${m.chain_identifier}:${m.call_package_id}:${m.package_version}:${m.upgrade_cap_id}:${m.shared_objects.registry.id}`, PROOF_REUSE_MS, () => verifyDeploymentNow(client, m));
 }

@@ -4,7 +4,7 @@ import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { ObjectError } from "@mysten/sui/client";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag, normalizeSuiAddress as id } from "@mysten/sui/utils";
-import { MANIFEST, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { UpgradeCapBcs } from "./move-bcs";
 import { configuredDataFleets, FleetDataBcs, readFleetData, readDeviceData, type FleetDataConfig } from "./fleet-data";
 import { DEFAULT_QUOTA, FleetStorageBcs, fetchAccount, fetchManagedBudget, storageConfig } from "./fleet-budget";
@@ -70,7 +70,7 @@ async function verifyStorageNow(client: SuiGrpcClient, config: FleetDataConfig, 
 /** Only a field on the verified selected budget is authoritative. Absence alone
  * permits explicit legacy fallback; RPC errors and invalid locators fail closed. */
 export async function resolveFleetReporting(client: SuiGrpcClient, fleet: NamedFleet, release = reportingRelease()): Promise<FleetDataConfig | undefined> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   await fetchManagedBudget(client, fleet.budgetId);
   const origins = release ? await releaseOrigins(client, release) : undefined;
   const keyOrigin = origins?.data.LocatorKey;

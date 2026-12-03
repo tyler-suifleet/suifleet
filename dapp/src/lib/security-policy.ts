@@ -1,7 +1,7 @@
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag } from "@mysten/sui/utils";
-import { MANIFEST, SECURITY_TYPES, moveType, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, SECURITY_TYPES, moveType, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { delaySupported } from "./security-delay";
 import { PACKAGE_ID } from "./constants";
 import { security_policy_PolicyBcs, security_policy_PolicyKeyBcs } from "./fleet-protocol";
@@ -24,7 +24,7 @@ export function validateSecurityRequirements(values: readonly number[], availabl
   return [...values];
 }
 export async function fetchOrganizationSecurity(client: SuiGrpcClient, customerId: string): Promise<OrganizationSecurity | undefined> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   if (!securitySupported()) return undefined;
   // A missing policy on a legacy customer is not an all-off protected policy.
   const { object } = await client.getObject({ objectId: customerId, include: { content: true } });

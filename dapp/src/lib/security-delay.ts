@@ -4,7 +4,7 @@ import { bcs } from "@mysten/sui/bcs";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag } from "@mysten/sui/utils";
 import { blake2b } from "@noble/hashes/blake2.js";
-import { MANIFEST, SECURITY_DELAY_TYPES, moveType, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, SECURITY_DELAY_TYPES, moveType, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { PACKAGE_ID } from "./constants";
 import { incrementalEvents } from "./event-history";
 import { secondPersonSupported } from "./second-person";
@@ -66,7 +66,7 @@ async function optionalField(client: SuiGrpcClient, parentId: string, name: type
   } catch (error) { if (error instanceof ObjectError && error.reason === "notFound") return undefined; throw error; }
 }
 export async function fetchSecurityDelays(client: SuiGrpcClient, customer: string): Promise<number[] | undefined> {
-  await verifyDeployment(client); requireDelay();
+  await verifyDeploymentForReads(client); requireDelay();
   const field = await optionalField(client, customer, "security_policy::DelayKey");
   if (!field) return undefined;
   if (normalizeStructTag(field.type) !== normalizeStructTag(moveType("security_policy::Delays"))) throw Error("Unexpected delay configuration type");
@@ -79,7 +79,7 @@ export function delayStatus(action: QueuedSecurityAction, now: bigint): string {
   return now < action.readyAt ? `Ready in ${((action.readyAt - now + BigInt(999)) / BigInt(1000)).toString()} seconds` : "Ready to execute";
 }
 export async function fetchQueuedSecurityActions(client: SuiGrpcClient, customer: string, generation: bigint, policy: readonly number[], delays: readonly number[]) {
-  await verifyDeployment(client); requireDelay();
+  await verifyDeploymentForReads(client); requireDelay();
   const events = await incrementalEvents(client, moveType("security_policy::ActionCreated"));
   const ids = [...new Set(events.map(e => wire.security_policy_ActionCreatedBcs.parse(e.bcs)).filter(e => e.customer_id === customer).map(e => e.action_id))];
   const current = bcs.Address.serialize(wire.customer_CustomerBcs.parse(await currentCustomerBytes(client, customer)).id).toBytes();

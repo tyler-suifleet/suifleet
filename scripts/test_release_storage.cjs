@@ -107,7 +107,7 @@ const target = { config: { packageId: '0xa', walrus: { system: '0xb' } }, storag
   for (const sharded of [false, true]) {
     let bindingType;
     const catalog = loader({
-      './deployment-manifest': { verifyDeployment: async () => {}, requireManifest: () => ({ type_origins: Object.fromEntries(load('lib/protocol-version.ts').CATALOG_TYPES.map(t => [t, '0xa'])) }), CATALOG_TYPES: load('lib/protocol-version.ts').CATALOG_TYPES, moveType: name => `0xa::${name}` },
+      './deployment-manifest': { verifyDeployment: async () => {}, verifyDeploymentForReads: async () => {}, requireManifest: () => ({ type_origins: Object.fromEntries(load('lib/protocol-version.ts').CATALOG_TYPES.map(t => [t, '0xa'])) }), CATALOG_TYPES: load('lib/protocol-version.ts').CATALOG_TYPES, moveType: name => `0xa::${name}` },
       './receipt-shards': { readReceiptDirectory: async () => sharded ? {} : undefined },
     })('lib/catalog.ts');
     const api = {

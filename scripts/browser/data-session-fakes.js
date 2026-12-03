@@ -50,6 +50,7 @@ export const archiveDecryptor = async () => () => {};
 export const fetchVerifiedArchive = () => new Promise((resolve) => control.reads.push(resolve));
 export const requireManifest = () => ({ network: "localnet" });
 export const verifyDeployment = async () => {};
+export const verifyDeploymentForReads = async () => {};
 export const SEAL_SETTINGS = {};
 export const WALRUS_AGGREGATOR = "";
 export const walrus = () => ({});

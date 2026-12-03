@@ -3,7 +3,7 @@ import { bcs } from "@mysten/sui/bcs";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag, normalizeSuiAddress, normalizeTypeTag } from "@mysten/sui/utils";
 import { APPROVAL_TYPES } from "./protocol-version";
-import { MANIFEST, moveType, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, moveType, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { PACKAGE_ID } from "./constants";
 import { customer_CustomerBcs, security_policy_ActionBcs, security_policy_FactorConfigurationBcs } from "./fleet-protocol";
 import { buildSecurityPolicyTx, fetchOrganizationSecurity, validateSecurityRequirements } from "./security-policy";
@@ -38,7 +38,7 @@ async function typedObject(client: SuiGrpcClient, id: string, type: Parameters<t
 }
 export interface UnavailableApprovalRequest { id: string; error: string }
 export async function fetchRequests(client: SuiGrpcClient, customer: string) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   if (!secondPersonSupported()) throw Error("This deployment has no second-person verifier");
   // This public getter returns an empty vector for old all-off organizations;
   // avoid treating arbitrary RPC errors as an empty pending queue.

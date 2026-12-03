@@ -7,7 +7,7 @@ import { readDeploymentControl, readRecurringWindow, type DeploymentControl } fr
 import type { RecurringWindow } from "./recurring-window";
 import { calls } from "./fleet-protocol";
 import { SUPPORTED_DEPLOYMENT_SCHEMA_VERSIONS } from "./protocol-version";
-import { requireManifest, moveType, verifyDeployment } from "./deployment-manifest";
+import { requireManifest, moveType, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { Transaction } from "@mysten/sui/transactions";
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { ObjectError } from "@mysten/sui/client";
@@ -329,7 +329,7 @@ export async function allOwned(client: SuiGrpcClient, owner: string, type: strin
 
 /** Activated devices (through their owner caps) and owned, unactivated ones. */
 export async function fetchDevices(client: SuiGrpcClient, owner: string): Promise<DeviceObject[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const caps = (await allOwned(client, owner, DEVICE_OWNER_CAP_TYPE)).map((object) => ({
     ownerCapId: object.objectId, deviceId: DeviceOwnerCapBcs.parse(object.content).device_id }));
   const custodied = await objectsInBatches(client, caps.map((cap) => cap.deviceId));
@@ -359,7 +359,7 @@ export async function fetchFleetDevices(client: SuiGrpcClient, ids: string[]): P
 }
 
 export async function fetchGroups(client: SuiGrpcClient, owner: string, inventory?: readonly string[]): Promise<DeviceGroup[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   // Managed fleet inventory is authoritative even when event history is pruned.
   const ids = inventory ?? (await allEvents(client, moveType("device_group::GroupCreated")))
     .map(event => GroupCreatedBcs.parse(event.bcs).group_id);
@@ -404,7 +404,7 @@ function supportedTargetGroup(group: { type: string; content: Uint8Array }) {
 }
 
 export async function fetchDeploymentEvents(client: SuiGrpcClient, owner?: string): Promise<DeploymentEvent[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   // Delegated creation and handover can make creator differ from event sender.
   const events = (await allEvents(client, DEPLOYMENT_CREATED_EVENT)).map((event) => DeploymentCreatedBcs.parse(event.bcs));
   const objects = await objectsInBatches(client, [...new Set(events.map((event) => event.deployment_id))]);

@@ -7,7 +7,7 @@ import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { ObjectError } from "@mysten/sui/client";
 import { Transaction, coinWithBalance } from "@mysten/sui/transactions";
 import { normalizeStructTag, normalizeSuiAddress, deriveDynamicFieldID } from "@mysten/sui/utils";
-import { BUDGET_TYPES, MANIFEST, moveType, requireManifest, verifyDeployment } from "./deployment-manifest";
+import { BUDGET_TYPES, MANIFEST, moveType, requireManifest, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { calls, fleet_budget_BudgetOwnerCapBcs, fleet_budget_DeviceKeyBcs, fleet_budget_FleetBudgetBcs,
   fleet_budget_GasAccountBcs, fleet_budget_GasDrawnBcs } from "./fleet-protocol";
 import { PACKAGE_ID, REGISTRY_ID } from "./constants";
@@ -267,7 +267,7 @@ function limitsOf(value: ReturnType<typeof fleet_budget_GasAccountBcs.parse>["li
 
 /** Budgets whose owner cap this address holds, each checked against its cap. */
 export async function fetchBudgets(client: SuiGrpcClient, owner: string): Promise<BudgetView[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   if (!budgetSupported()) return [];
   const caps = (await allOwned(client, owner, moveType("fleet_budget::BudgetOwnerCap")))
     .map((object) => ({ capId: object.objectId, budgetId: fleet_budget_BudgetOwnerCapBcs.parse(object.content).budget_id }));

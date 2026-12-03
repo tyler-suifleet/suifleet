@@ -5,7 +5,7 @@ import { publicKeyFromSuiBytes, verifyTransactionSignature } from "@mysten/sui/v
 import { fromBase64, toBase64, normalizeSuiAddress } from "@mysten/sui/utils";
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { PACKAGE_ID } from "./constants";
-import { requireManifest, verifyDeployment, moveType } from "./deployment-manifest";
+import { requireManifest, verifyDeployment, moveType, verifyDeploymentForReads } from "./deployment-manifest";
 import { security_policy_FactorKeyBcs, security_policy_FactorConfigurationBcs } from "./fleet-protocol";
 
 export interface MultisigConfiguration { keys: string[]; weights: number[]; threshold: number }
@@ -21,7 +21,7 @@ export function multisigKey(config: MultisigConfiguration) {
   return MultiSigPublicKey.fromPublicKeys({ threshold: config.threshold, publicKeys });
 }
 export async function fetchMultisig(client: SuiGrpcClient, customerId: string): Promise<MultisigConfiguration> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { dynamicField } = await client.getDynamicField({ parentId: customerId, name: { type: moveType("security_policy::FactorKey"), bcs: security_policy_FactorKeyBcs.serialize({ factor: 1 }).toBytes() } });
   if (dynamicField.value.type !== moveType("security_policy::FactorConfiguration")) throw Error("Unexpected multisig configuration type");
   const outer = security_policy_FactorConfigurationBcs.parse(dynamicField.value.bcs);

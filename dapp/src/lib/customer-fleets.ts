@@ -1,7 +1,7 @@
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag } from "@mysten/sui/utils";
-import { MANIFEST, moveType, normalizeId, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, moveType, normalizeId, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { PACKAGE_ID, REGISTRY_ID } from "./constants";
 import { configuredDataFleets, readFleetData } from "./fleet-data";
 import { hasScopedReadGrant } from "./opaque-data";
@@ -20,7 +20,7 @@ export interface NamedFleet {
   activeDevices: bigint; deviceLimit: bigint; allowance: bigint; used: bigint;
 }
 export async function fetchCustomerFleets(client: SuiGrpcClient, wallet: string, warn: (message: string) => void = console.warn): Promise<NamedFleet[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   if (!customersSupported()) return [];
   const credentials = await allOwned(client, wallet, moveType("customer::Membership"));
   const ids = [...new Set(credentials.map(o => customer_MembershipBcs.parse(o.content).customer_id))];

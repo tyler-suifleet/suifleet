@@ -2,7 +2,7 @@ import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Transaction } from "@mysten/sui/transactions";
 import { normalizeStructTag } from "@mysten/sui/utils";
 import { PACKAGE_ID, REGISTRY_ID } from "./constants";
-import { MANIFEST, moveType, normalizeId, verifyDeployment } from "./deployment-manifest";
+import { MANIFEST, moveType, normalizeId, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { customer_CustomerBcs, device_registry_DeviceRegistryBcs } from "./fleet-protocol";
 
 export function deviceCapacityMessage(activeDevices: bigint, deviceLimit: bigint) {
@@ -13,7 +13,7 @@ export function deviceCapacityMessage(activeDevices: bigint, deviceLimit: bigint
   return `Your plan covers ${deviceLimit} devices and all are in use. ${guidance}`;
 }
 export async function readCustomerEntitlement(client: SuiGrpcClient, customerId: string) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { object } = await client.getObject({ objectId: normalizeId(customerId), include: { content: true } });
   if (normalizeStructTag(object.type) !== normalizeStructTag(moveType("customer::Customer"))) throw Error("Choose a customer account object");
   const c = customer_CustomerBcs.parse(object.content);
@@ -23,7 +23,7 @@ export async function readCustomerEntitlement(client: SuiGrpcClient, customerId:
   return c;
 }
 export async function registryAdministrator(client: SuiGrpcClient) {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { object } = await client.getObject({ objectId: REGISTRY_ID, include: { content: true } });
   if (normalizeStructTag(object.type) !== normalizeStructTag(moveType("device_registry::DeviceRegistry"))) throw Error("Unexpected registry type");
   return normalizeId(device_registry_DeviceRegistryBcs.parse(object.content).admin);

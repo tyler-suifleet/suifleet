@@ -21,7 +21,7 @@ const stubs = {
   "@/lib/customer-fleets": { fetchCustomerFleets: async () => [], selectionKey: () => "k", withManagedBudgetCap: (t) => t },
   "@/lib/fleet-budget": { fetchManagedBudget: async () => ({}) },
   "@/lib/fleet-support": { verifySupportDiagnostics: async () => {} },
-  "@/lib/deployment-manifest": { requireManifest: () => manifest, verifyDeployment: async () => {} },
+  "@/lib/deployment-manifest": { requireManifest: () => manifest, verifyDeployment: async () => {}, verifyDeploymentForReads: async () => {} },
   "@/lib/subscription": {},
 };
 const load = loader(stubs);

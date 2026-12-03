@@ -21,7 +21,7 @@ import { normalizeStructTag, toHex } from "@mysten/sui/utils";
 import { ObjectError } from "@mysten/sui/client";
 import type { SuiGrpcClient } from "@mysten/sui/grpc";
 import { calls, enrollment_DeviceEnrolledBcs, enrollment_EnrollmentPolicyBcs, enrollment_PolicyCreatedBcs } from "./fleet-protocol";
-import { moveType, normalizeId, requireManifest, verifyDeployment } from "./deployment-manifest";
+import { moveType, normalizeId, requireManifest, verifyDeployment, verifyDeploymentForReads } from "./deployment-manifest";
 import { PACKAGE_ID, REGISTRY_ID } from "./constants";
 import { ALIAS_META_KEY, SERIAL_META_KEY, allEvents, fetchDevices, fetchFleetDevices, fetchGroups, objectsInBatches, type DeviceGroup, type DeviceObject } from "./sui";
 
@@ -359,7 +359,7 @@ function parsePolicy(object: { objectId: string; type: string; content: Uint8Arr
 
 /** The connected operator's policies for this fleet's registry, newest first. */
 export async function fetchPolicies(client: SuiGrpcClient, operator: string, include: string[] = [], fleet?: NamedFleet): Promise<PolicyState[]> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   if (fleet) {
     const { object } = await client.getObject({ objectId: fleet.id, include: { content: true } });
     if (normalizeStructTag(object.type) !== normalizeStructTag(moveType("customer::Fleet"))) throw Error("Unexpected fleet inventory");

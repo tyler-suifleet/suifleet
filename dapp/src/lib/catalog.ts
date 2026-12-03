@@ -4,7 +4,7 @@ import { Transaction } from '@mysten/sui/transactions';
 import { normalizeStructTag } from '@mysten/sui/utils';
 import { calls, component_catalog_ComponentVersionBcs as VersionBcs, component_catalog_ComponentCatalogBcs as CatalogBcs, component_catalog_CatalogCreatedBcs as CreatedBcs } from './fleet-protocol';
 import { allEvents } from './sui';
-import { requireManifest, verifyDeployment, moveType, CATALOG_TYPES, normalizeId } from './deployment-manifest';
+import { requireManifest, verifyDeployment, moveType, CATALOG_TYPES, normalizeId, verifyDeploymentForReads } from './deployment-manifest';
 import { validateComponent, compareVersions, type PlatformManifest } from './component-selector';
 export interface ComponentVersion { objectId:string; catalogId:string; publisher:string; name:string; version:string; manifests:PlatformManifest[] }
 export function catalogPackage() {
@@ -52,7 +52,7 @@ function setCatalogDesired(tx: Transaction, record: Parameters<Transaction["obje
   }
 }
 export async function fetchVersion(client:SuiGrpcClient,id:string):Promise<ComponentVersion> {
-  catalogPackage(); await verifyDeployment(client);
+  catalogPackage(); await verifyDeploymentForReads(client);
   const {object}=await client.getObject({objectId:id,include:{content:true}});
   if(normalizeStructTag(object.type)!==normalizeStructTag(moveType('component_catalog::ComponentVersion')) || object.owner.$kind!=='Immutable') throw new Error('Invalid immutable catalog version');
   const v=VersionBcs.parse(object.content);
@@ -64,7 +64,7 @@ export async function fetchVersion(client:SuiGrpcClient,id:string):Promise<Compo
   return {objectId:object.objectId,catalogId:v.catalog_id,publisher:v.publisher,name:v.component_name,version:v.version,manifests};
 }
 export async function fetchCatalogs(client:SuiGrpcClient,publisher:string) {
-  catalogPackage(); await verifyDeployment(client);
+  catalogPackage(); await verifyDeploymentForReads(client);
   const events=await allEvents(client,moveType('component_catalog::CatalogCreated'),publisher);
   const ids=[...new Set(events.map(e=>CreatedBcs.parse(e.bcs)).filter(e=>normalizeId(e.publisher)===normalizeId(publisher)).map(e=>e.catalog_id))];
   return Promise.all(ids.map(async id=> {
@@ -76,7 +76,7 @@ export async function fetchCatalogs(client:SuiGrpcClient,publisher:string) {
   }));
 }
 export async function discoverVersions(client:SuiGrpcClient,catalogId:string) {
-  catalogPackage(); await verifyDeployment(client);
+  catalogPackage(); await verifyDeploymentForReads(client);
   const {object}=await client.getObject({objectId:catalogId,include:{content:true}});
   if(normalizeStructTag(object.type)!==normalizeStructTag(moveType('component_catalog::ComponentCatalog')) || object.owner.$kind!=='Shared') throw new Error('Invalid catalog');
   const catalog=CatalogBcs.parse(object.content);
@@ -90,7 +90,7 @@ export async function discoverVersions(client:SuiGrpcClient,catalogId:string) {
 
 /** Resolve a deployment's immutable version, including bindings moved into receipt shards. */
 export async function fetchDeploymentVersion(client: SuiGrpcClient, deploymentId: string): Promise<ComponentVersion> {
-  await verifyDeployment(client);
+  await verifyDeploymentForReads(client);
   const { readReceiptDirectory } = await import('./receipt-shards');
   const directory = await readReceiptDirectory(client, deploymentId);
   const { component_catalog_CatalogBindingKeyBcs, component_catalog_ShardedCatalogBindingKeyBcs, component_catalog_CatalogBindingBcs } = await import('./fleet-protocol');
