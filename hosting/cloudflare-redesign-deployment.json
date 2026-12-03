@@ -381,6 +381,23 @@
     "https://app.suifleet.io/data/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "Sortable Data table",
+   "source_revision": "5180515e5568993be655b48ca07d99a3a8e33987",
+   "release_sha256": {
+    "app": "cea8612ae1fb9baeb71c354de5e0a54040d3dfa4945b321334bc864c6a6cdd63"
+   },
+   "deployments": {
+    "app": "https://eb82e1ee.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
