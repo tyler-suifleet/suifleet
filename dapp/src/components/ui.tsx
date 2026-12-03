@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenInWalletApp } from "@/components/OpenInWalletApp";
 import type { DeviceHealth, FleetStatus } from "@/lib/telemetry";
 
 // ── Shared components ──────────────────────────────────────────────────────────
@@ -71,6 +72,7 @@ export function ConnectionRequired({ title, description }: { title: string; desc
       </div>
       <h2 className="font-semibold text-slate-900">Sign in to continue</h2>
       <p role="status" className="mt-2 max-w-lg text-sm leading-relaxed text-slate-600">Sign in with the wallet control in the top bar, using the account that manages your fleet.</p>
+      <OpenInWalletApp className="mt-5 max-w-lg" />
       <Link href="/get-started" className="mt-5 inline-flex text-sm font-medium text-blue-700 hover:underline">New to SuiFleet? Set up your first device →</Link>
     </section>
   </div>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { deviceCapacityMessage, registrationFailure } from "@/lib/customer-entitlements";
+import { OpenInWalletApp } from "@/components/OpenInWalletApp";
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
@@ -118,6 +119,7 @@ export function FirstRun({ connect }: { connect: ReactNode }) {
 
     <StepCard id="account" index={1} title="Sign in or connect" state={steps[0].state}>
       <div>{connect}</div>
+      <OpenInWalletApp className="mt-3" />
       {account ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{accountName ?? "Wallet account"}</span>
         <span className="font-mono text-gray-700" title={account.address}>{shortAddress(account.address)}</span>
