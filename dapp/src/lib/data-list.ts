@@ -13,7 +13,10 @@ export type UploadItem = {
   file?: DataRow; parts?: DataRow[];
 };
 export type UploadFilters = { device: string; kind: '' | UploadKind; search: string };
-export const KIND_LABEL: Record<UploadKind, string> = { logs: 'Logs', diagnostics: 'Diagnostics', crash: 'Crash report', file: 'File' };
+/** Why logs were sent. Internally the device still files them in its logs/diagnostics/crash streams. */
+export const KIND_LABEL: Record<UploadKind, string> = { logs: 'Scheduled', diagnostics: 'Requested', crash: 'Sent by device', file: 'File' };
+/** The Type column: every log upload is just "Logs"; the reason is shown beside it. */
+export const typeLabel = (kind: UploadKind) => kind === 'file' ? 'File' : 'Logs';
 
 export const archiveKind = (kind: number): UploadKind => kind === 1 ? 'diagnostics' : kind === 2 ? 'crash' : 'logs';
 export const archiveId = (e: { device: string; index: number }) => `archive/${e.device}/${e.index}`;
@@ -53,8 +56,7 @@ export function uploadList(archives: ArchiveEntry[], files: DataRow[], filters: 
 }
 
 function searchText(item: UploadItem, deviceName: (device: string) => string) {
-  const parts = [deviceName(item.device), item.device, KIND_LABEL[item.kind]];
-  if (item.kind === 'crash') parts.push('crash');
+  const parts = [deviceName(item.device), item.device, typeLabel(item.kind), KIND_LABEL[item.kind]];
   if (item.file) {
     const v = item.file.value;
     let metadata = '';
@@ -65,7 +67,7 @@ function searchText(item: UploadItem, deviceName: (device: string) => string) {
 }
 
 /** The name shown for an upload: its file name, or the archive's type and number. */
-export const uploadName = (item: UploadItem) => item.file ? (item.file.value.key || item.file.value.stream) : `${KIND_LABEL[item.kind]} #${item.archive?.index ?? ''}`;
+export const uploadName = (item: UploadItem) => item.file ? (item.file.value.key || item.file.value.stream) : `Logs #${item.archive?.index ?? ''}`;
 /** Stored size in bytes, when known. */
 export function uploadSize(item: UploadItem): number | undefined {
   const raw = item.file ? item.file.value.total_size : item.archive?.size;
@@ -95,7 +97,7 @@ export function sortUploads(items: UploadItem[], order: SortOrder, deviceName: (
       return c || x.i - y.i;
     }
     if (order.key === 'name') c = text(uploadName(a), uploadName(b));
-    else if (order.key === 'type') c = text(KIND_LABEL[a.kind], KIND_LABEL[b.kind]);
+    else if (order.key === 'type') c = text(`${typeLabel(a.kind)} ${KIND_LABEL[a.kind]}`, `${typeLabel(b.kind)} ${KIND_LABEL[b.kind]}`);
     else if (order.key === 'device') c = text(deviceName(a.device), deviceName(b.device));
     else c = a.atMs - b.atMs;
     c *= sign;

@@ -186,7 +186,7 @@ const { normalizeSuiAddress: id } = appRequire("@mysten/sui/utils");
     // Logs page: an account that is neither the budget owner nor a granted support account gets no archive controls.
     page = await open(`/data?device=${d1}`);
     await waitText(page, "not authorized to decrypt fleet archives");
-    assert.equal(await page.getByRole("button", { name: "Request diagnostics" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Request logs" }).isDisabled(), true);
     assert.equal(await page.getByTestId("access-record").count(), 0);
     await page.close();
 

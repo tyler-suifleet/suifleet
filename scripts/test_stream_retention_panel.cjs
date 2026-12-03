@@ -37,7 +37,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
  const sel=t=>nodes(t).find(n=>n.type==='select');
  const edit=async()=>{let t=render();const c=btn(t,'Change');assert(c,'Change button');c.props.onClick();await flush();return render();};
  render();await flush();let tree=render();assert.equal(btn(tree,'Change').props.disabled,false);
- assert.match(text(tree),/Logs.*3 days/);assert.match(text(tree),/Crash reports.*26 days/);
+ assert.match(text(tree),/Scheduled logs.*3 days/);assert.match(text(tree),/Logs sent by device.*26 days/);
  assert.equal(nodes(tree).filter(n=>n.type==='details').length,0,'no technical disclosure');assert(!text(tree).includes('object ID'),'no raw object IDs');
  assert.match(text(tree),/Keeping data longer costs more storage/);
  tree=await edit();assert(sel(tree),'duration picker');assert(nodes(sel(tree)).some(n=>n.type==='option'&&text(n)==='1 week'));

@@ -31,7 +31,7 @@ import { WALRUS_AGGREGATOR } from '@/lib/constants';
 import { type LogQuery } from '@/lib/archive-search';
 import { shadowDocumentsView } from '@/lib/shadow-documents';
 import { textPreview, downloadName, exportBytes, type DataRow } from '@/lib/data-browser';
-import { DEFAULT_SORT, KIND_LABEL, archiveId, formatBytes, nextSort, pendingDiagnostics, sortUploads, uploadComplete, uploadList, uploadName, type ArchiveEntry, type SortKey, type SortOrder, type UploadItem, type UploadKind } from '@/lib/data-list';
+import { DEFAULT_SORT, KIND_LABEL, typeLabel, archiveId, formatBytes, nextSort, pendingDiagnostics, sortUploads, uploadComplete, uploadList, uploadName, type ArchiveEntry, type SortKey, type SortOrder, type UploadItem, type UploadKind } from '@/lib/data-list';
 
 const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 /** Devices whose recent archives are listed without choosing a device. */
@@ -197,7 +197,7 @@ export default function FleetDataPage() {
       }
       await execute({transaction:tx, support: allowed.kind === 'support' ? { config: DATA_CONFIG, deviceId: device } : undefined});
       setRequested(old=>[...old.filter(r=>r.device!==device),{device,atMs:Date.now()}]);
-      setMessage('Diagnostics requested. The bundle appears in this list once the device uploads it, usually within minutes while it is online.');
+      setMessage('Logs requested. They appear in this list once the device uploads them, usually within minutes while it is online.');
     } catch {setMessage('Diagnostic request unavailable or refused.');}
   }
 
@@ -285,8 +285,8 @@ export default function FleetDataPage() {
           <input aria-label="Filter uploads" placeholder="Find uploads by device, type or file name" className="min-w-[14rem] flex-1 rounded border border-slate-300 px-2 py-1" maxLength={256} value={search} onChange={e=>setSearch(e.target.value)} />
           <select aria-label="Device" className="rounded border border-slate-300 px-2 py-1" value={device} onChange={e=>setDevice(e.target.value)}><option value="">All devices</option>{deviceOptions.map(d=><option key={d} value={d}>{nameOf(d)}</option>)}</select>
           {more && <button className={button} onClick={()=>void loadMore()}>Load more devices</button>}
-          <select aria-label="Type" className="rounded border border-slate-300 px-2 py-1" value={kind} onChange={e=>setKind(e.target.value as ''|UploadKind)}><option value="">All types</option><option value="logs">Logs</option><option value="diagnostics">Diagnostics</option><option value="crash">Crash reports</option><option value="file">Files</option></select>
-          <button className={button} title={device?undefined:'Choose a device first'} disabled={!device || isPending || !canRead} onClick={()=>void diagnostics()}>Request diagnostics</button>
+          <select aria-label="Type" className="rounded border border-slate-300 px-2 py-1" value={kind} onChange={e=>setKind(e.target.value as ''|UploadKind)}><option value="">All uploads</option><option value="logs">Scheduled logs</option><option value="diagnostics">Requested logs</option><option value="crash">Logs sent by device</option><option value="file">Files</option></select>
+          <button className={button} title={device?undefined:'Choose a device first'} disabled={!device || isPending || !canRead} onClick={()=>void diagnostics()}>Request logs</button>
           {device && latest && canRead && <button className={button} disabled={busy || !SEAL_SETTINGS} onClick={()=>void open(latest)}>Open current shadow documents</button>}
         </div>
         {message && <p role="status" className="border-b border-slate-100 px-3 py-2 text-sm">{message}</p>}
@@ -294,18 +294,18 @@ export default function FleetDataPage() {
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50"><tr>{(([["name","Name"],["type","Type"],["device","Device"],["uploaded","Uploaded"],["size","Size"]]) as [SortKey,string][]).map(([key,label])=>{const active=sort.key===key;return <th key={key} className={`${th} ${key==="size"?"text-right":""}`} aria-sort={active?(sort.dir==="asc"?"ascending":"descending"):"none"}><button type="button" className={`${BTN_PLAIN} group gap-1 text-xs font-medium uppercase tracking-wide ${active?"text-slate-900":"text-slate-500 hover:text-slate-800"}`} onClick={()=>setSort(nextSort(sort,key))}>{label}<svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className={`h-3.5 w-3.5 transition ${active?"":"opacity-0 group-hover:opacity-40"} ${active&&sort.dir==="asc"?"rotate-180":""}`}><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg></button></th>;})}<th className={th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Diagnostics</td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
+            {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Logs <Reason kind="diagnostics" /></td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
             {items.map(item=><Fragment key={item.id}>
               <tr className="hover:bg-slate-50">
                 <td className={`${td} max-w-[18rem] truncate font-medium text-slate-900`} title={item.file?item.file.value.key:undefined}>{uploadName(item)}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
-                <td className={td}>{KIND_LABEL[item.kind]}</td>
+                <td className={td}>{typeLabel(item.kind)}{item.kind!=='file'&&<> <Reason kind={item.kind} /></>}</td>
                 <td className={`${td} max-w-[12rem] truncate`} title={item.device}>{nameOf(item.device)}</td>
                 <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>
                 <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):item.archive?.size?formatBytes(item.archive.size):'—'}</td>
                 <td className={`${td} whitespace-nowrap text-right`}>
                   {progress?.id===item.id
                     ? <span role="status" className="inline-flex items-center gap-1.5 text-slate-600"><span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />{progress.text}</span>
-                    : <button className={BTN_ROW} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
+                    : <button className={BTN_ROW} aria-label={`Open ${item.kind==='file'?'file':`${KIND_LABEL[item.kind].toLowerCase()} logs`} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
                   <button className={`${BTN_PLAIN} ml-2 h-8 w-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700`} aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}><svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" /></svg></button>
                 </td>
               </tr>
@@ -362,4 +362,11 @@ export default function FleetDataPage() {
       <p data-testid="archive-role" className="text-xs text-slate-500">{role==='owner'?'This account manages the device operating budget and can open its private archives.':role==='support'?'This account is a granted support account and may decrypt archives.':role==='none'?'This account is not authorized to decrypt fleet archives. Log search and diagnostic bundles are unavailable.':'Checking archive read permission…'}</p>
     </>}
   </div>;
+}
+
+/** Why a log upload was sent: on schedule, because someone asked, or by the device on its own. */
+function Reason({ kind }: { kind: UploadKind }) {
+  const tone = kind === 'crash' ? 'bg-amber-50 text-amber-800 ring-amber-200' : kind === 'diagnostics' ? 'bg-blue-50 text-[#185bb0] ring-blue-200' : 'bg-slate-100 text-slate-600 ring-slate-200';
+  const title = kind === 'crash' ? 'The device sent these on its own, for example because an app it runs kept restarting.' : kind === 'diagnostics' ? 'Sent because someone selected Request logs.' : 'Sent on the regular schedule.';
+  return <span title={title} className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tone}`}>{KIND_LABEL[kind]}</span>;
 }

@@ -50,7 +50,7 @@ export function StreamRetentionPanel() {
   const choices = [7, 14, 30, 90, 180, 365, 730].map(days => ({ days, epochs: Math.ceil(days / day) }))
     .filter((c, i, all) => c.epochs <= 53 && all.findIndex(o => o.epochs === c.epochs) === i);
   const label = (epochs: number) => { const days = epochs * day; return days % 365 === 0 ? `${days / 365} year${days === 365 ? '' : 's'}` : days % 30 === 0 && days >= 30 ? `${days / 30} month${days === 30 ? '' : 's'}` : days % 7 === 0 ? `${days / 7} week${days === 7 ? '' : 's'}` : `${days} day${days === 1 ? '' : 's'}`; };
-  const names = ['Logs', 'Diagnostics', 'Crash reports'];
+  const names = ['Scheduled logs', 'Requested logs', 'Logs sent by device'];
   return <section aria-label="How long uploads are kept" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
     <h2 className="text-sm font-semibold text-slate-900">How long uploads are kept</h2>
     {!DATA_CONFIG?.streamRetentionOrigin ? !DATA_CONFIG ? <ReportingReadiness /> : <p className="mt-1 text-sm text-slate-600">This fleet uses one storage period for all uploads, set under Device reporting.</p> : <>

@@ -172,7 +172,7 @@ whose index cannot be read is reported, not shown as empty. Times are chain
 inclusion times, not device sampling times. Missing or unpublished history is
 never invented. Chunks of one device/stream/upload appear as one row.
 
-**Request diagnostics** sits beside the filters and applies to the chosen device.
+**Request logs** sits beside the filters and applies to the chosen device. Each log upload is labelled with why it was sent: **Scheduled**, **Requested** or **Sent by device** (the device sent it on its own, for example because an app it runs kept restarting).
 After confirmation the list shows a "waiting for the device" row until that
 device anchors a diagnostics archive.
 
