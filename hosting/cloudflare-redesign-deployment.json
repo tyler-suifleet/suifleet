@@ -415,6 +415,23 @@
     "https://app.suifleet.io/data/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "One Logs type with reason badges; Request logs",
+   "source_revision": "1c528c16e1a05acc211d2d477a5c40eada3b846e",
+   "release_sha256": {
+    "app": "b9b6bae4948fc5237b68f3894d6e46147da08316e863188310d0d284aaef3435"
+   },
+   "deployments": {
+    "app": "https://3c8c2df2.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
