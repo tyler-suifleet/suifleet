@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useFleetSelection } from "@/hooks/useFleetSelection";
 import { useFleetTransaction } from "@/hooks/useFleetTransaction";
+import { BTN_SECONDARY } from "@/components/buttons";
 import { buildCreateCustomerTx, buildCreateFleetTx, fleetLabel } from "@/lib/customer-fleets";
 export function FleetSwitcher() {
   const selection = useFleetSelection();
@@ -44,7 +45,7 @@ function FleetCreation() {
         <option value="" disabled>{selection.fleets.length ? "Choose a fleet" : "No fleets yet"}</option>
         {selection.fleets.map(f => <option key={f.id} value={f.id}>{fleetLabel(f, selection.fleets, account?.address)}</option>)}
       </select>
-      {((!selection.fleets.length && !selection.stale) || selection.fleet?.administrator) && <button className="ml-3 underline" disabled={mutation.isPending || uncertain} onClick={() => setCreating(!creating)}>{selection.fleets.length ? "Create fleet" : "Create default fleet"}</button>}
+      {((!selection.fleets.length && !selection.stale) || selection.fleet?.administrator) && <button className={`${BTN_SECONDARY} ml-3 px-3 py-1.5`} disabled={mutation.isPending || uncertain} onClick={() => setCreating(!creating)}>{selection.fleets.length ? "Create fleet" : "Create default fleet"}</button>}
       {creating && <div className="mt-3 space-y-2"><h3 className="font-semibold">Review fleet creation</h3><p>{selection.fleet ? "Create another fleet in this customer account." : "Create a customer account and its default fleet, a workspace for your devices."} This costs a small network fee, paid from your account. Your wallet shows the fee before you approve.</p><p>A new customer starts with zero device capacity. Creating a fleet does not buy capacity or add funds. Next, add capacity on the Device capacity page and device funds on the Device and storage budgets page. If checkout is unavailable, contact support; sending more SUI does not add capacity.</p><form onSubmit={e => { e.preventDefault(); void create(); }}>{selection.fleet ? <label>Fleet name <input value={name} onChange={e => setName(e.target.value)} required maxLength={80}/></label> : <><label>Organization name <input value={organization} onChange={e => setOrganization(e.target.value)} required maxLength={80} placeholder="For example, Acme Robotics"/></label><p>Your organization name appears in the fleet menu for everyone with access and cannot be changed later. Its first fleet is named Default fleet; rename it in Fleet settings.</p></>}<button disabled={mutation.isPending || uncertain}>Create</button><button type="button" disabled={mutation.isPending} onClick={() => setCreating(false)}>Cancel</button></form></div>}
     </>}
     {mutation.isPending && <p role="status">Creating fleet… Check your wallet for approval, then wait for network confirmation. Do not submit again.</p>}

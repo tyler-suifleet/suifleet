@@ -84,3 +84,4 @@ export function InfoCard({ title, children }: { title: string; children: React.R
     </div>
   </section>;
 }
+
