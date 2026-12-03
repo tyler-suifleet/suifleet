@@ -432,6 +432,23 @@
     "https://app.suifleet.io/data/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "Data subtitles say logs and files",
+   "source_revision": "f884fbbd5c18f6951b1248db4d5240b551306f5c",
+   "deployments": {
+    "app": "https://d3e23363.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ],
+   "release_sha256": {
+    "app": "c7b7959bf2e50de4573bad2808ca5615e3b1697f59710d8bca33fd0cd175912a"
+   }
   }
  ]
 }
