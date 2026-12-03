@@ -11,6 +11,7 @@ import { Transaction } from '@mysten/sui/transactions';
 import { ReportingReadiness } from "@/components/ReportingReadiness";
 import { DataUsage } from "@/components/DataUsage";
 import { PageHeader } from '@/components/ui';
+import { BTN_PLAIN, BTN_ROW, BTN_SECONDARY } from '@/components/buttons';
 import { ArchiveView, archiveText } from '@/components/ArchiveSearch';
 import { ShadowDocuments } from '@/components/ShadowDocuments';
 import { useFleetSelection } from "@/hooks/useFleetSelection";
@@ -36,7 +37,7 @@ const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 /** Devices whose recent archives are listed without choosing a device. */
 const LISTED_DEVICES=25;
 const card='rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
-const button='rounded border border-slate-300 px-3 py-1 text-sm disabled:opacity-50';
+const button=`${BTN_SECONDARY} px-3 py-1.5`;
 
 export default function FleetDataPage() {
   const DATA_CONFIG = useFleetDataConfig();
@@ -273,8 +274,8 @@ export default function FleetDataPage() {
 
   const th='px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500';
   const td='px-3 py-1.5 align-middle';
-  const linkButton='text-sky-700 hover:underline disabled:text-slate-400 disabled:no-underline';
-  const hide=(onClick:()=>void)=><button className="rounded px-2 py-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800" aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={onClick}>Hide ▴</button>;
+  const linkButton=`${BTN_PLAIN} text-[#185bb0] hover:underline disabled:text-slate-400 disabled:no-underline`;
+  const hide=(onClick:()=>void)=><button className={button} aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={onClick}>Hide</button>;
   const when=(ms:number)=>ms?new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
   return <div className="space-y-3">
     <PageHeader title="Data" subtitle="Logs, diagnostics, crash reports and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
@@ -291,7 +292,7 @@ export default function FleetDataPage() {
         {message && <p role="status" className="border-b border-slate-100 px-3 py-2 text-sm">{message}</p>}
         {!SEAL_SETTINGS && <p className="border-b border-slate-100 px-3 py-2 text-sm">An administrator needs to set up the encryption service before you can open private archives.</p>}
         <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50"><tr>{(([["name","Name"],["type","Type"],["device","Device"],["uploaded","Uploaded"],["size","Size"]]) as [SortKey,string][]).map(([key,label])=>{const active=sort.key===key;return <th key={key} className={`${th} ${key==="size"?"text-right":""}`} aria-sort={active?(sort.dir==="asc"?"ascending":"descending"):"none"}><button type="button" className={`inline-flex items-center gap-1 uppercase hover:text-slate-900 ${active?"text-slate-900":""}`} onClick={()=>setSort(nextSort(sort,key))}>{label}<span aria-hidden className={active?"":"opacity-0"}>{active&&sort.dir==="asc"?"▲":"▼"}</span></button></th>;})}<th className={th}><span className="sr-only">Actions</span></th></tr></thead>
+          <thead className="border-b border-slate-200 bg-slate-50"><tr>{(([["name","Name"],["type","Type"],["device","Device"],["uploaded","Uploaded"],["size","Size"]]) as [SortKey,string][]).map(([key,label])=>{const active=sort.key===key;return <th key={key} className={`${th} ${key==="size"?"text-right":""}`} aria-sort={active?(sort.dir==="asc"?"ascending":"descending"):"none"}><button type="button" className={`${BTN_PLAIN} group gap-1 text-xs font-medium uppercase tracking-wide ${active?"text-slate-900":"text-slate-500 hover:text-slate-800"}`} onClick={()=>setSort(nextSort(sort,key))}>{label}<svg aria-hidden viewBox="0 0 20 20" fill="currentColor" className={`h-3.5 w-3.5 transition ${active?"":"opacity-0 group-hover:opacity-40"} ${active&&sort.dir==="asc"?"rotate-180":""}`}><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg></button></th>;})}<th className={th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Diagnostics</td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
             {items.map(item=><Fragment key={item.id}>
@@ -304,8 +305,8 @@ export default function FleetDataPage() {
                 <td className={`${td} whitespace-nowrap text-right`}>
                   {progress?.id===item.id
                     ? <span role="status" className="inline-flex items-center gap-1.5 text-slate-600"><span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />{progress.text}</span>
-                    : <button className={linkButton} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
-                  <button className="ml-3 text-slate-400 hover:text-slate-700" aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}>ⓘ</button>
+                    : <button className={BTN_ROW} aria-label={`Open ${KIND_LABEL[item.kind]} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
+                  <button className={`${BTN_PLAIN} ml-2 h-8 w-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700`} aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}><svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" /></svg></button>
                 </td>
               </tr>
               {info===item.id && <tr className="bg-slate-50 text-xs text-slate-600"><td className={td} colSpan={6}>
