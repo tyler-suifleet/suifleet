@@ -398,6 +398,23 @@
     "https://app.suifleet.io/data/",
     "https://app.suifleet.io/console-release.json"
    ]
+  },
+  {
+   "date": "2026-12-02",
+   "scope": "console",
+   "summary": "Fresh network checks before signing; shared button looks on the Data page and fleet bar",
+   "source_revision": "5a9a7bc9dd63670224cb007e4600ea87a7e5c88f",
+   "release_sha256": {
+    "app": "e742f339b88f0ace935ea5f60e70bd24afc0497e7cf5cf7c8f554c996c44c41b"
+   },
+   "deployments": {
+    "app": "https://062981f0.suifleet-console.pages.dev"
+   },
+   "website_unchanged": true,
+   "served_verification": [
+    "https://app.suifleet.io/data/",
+    "https://app.suifleet.io/console-release.json"
+   ]
   }
  ]
 }
