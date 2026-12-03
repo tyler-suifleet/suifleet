@@ -64,6 +64,45 @@ function searchText(item: UploadItem, deviceName: (device: string) => string) {
   return parts.join(' ').toLowerCase();
 }
 
+/** The name shown for an upload: its file name, or the archive's type and number. */
+export const uploadName = (item: UploadItem) => item.file ? (item.file.value.key || item.file.value.stream) : `${KIND_LABEL[item.kind]} #${item.archive?.index ?? ''}`;
+/** Stored size in bytes, when known. */
+export function uploadSize(item: UploadItem): number | undefined {
+  const raw = item.file ? item.file.value.total_size : item.archive?.size;
+  const n = raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export type SortKey = 'name' | 'type' | 'device' | 'uploaded' | 'size';
+export type SortOrder = { key: SortKey; dir: 'asc' | 'desc' };
+export const DEFAULT_SORT: SortOrder = { key: 'uploaded', dir: 'desc' };
+/** Clicking a column sorts by it; clicking it again reverses. Dates and sizes start largest first. */
+export const nextSort = (current: SortOrder, key: SortKey): SortOrder =>
+  current.key === key ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'uploaded' || key === 'size' ? 'desc' : 'asc' };
+
+/** Stable sort by one column; unknown sizes always go last; ties fall back to newest first. */
+export function sortUploads(items: UploadItem[], order: SortOrder, deviceName: (device: string) => string): UploadItem[] {
+  const text = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  const sign = order.dir === 'asc' ? 1 : -1;
+  return items.map((item, i) => ({ item, i })).sort((x, y) => {
+    const a = x.item, b = y.item;
+    let c = 0;
+    if (order.key === 'size') {
+      const sa = uploadSize(a), sb = uploadSize(b);
+      if (sa === undefined || sb === undefined) c = sa === sb ? 0 : sa === undefined ? 1 : -1;
+      else c = sign * (sa - sb);
+      if (c === 0) c = b.atMs - a.atMs;
+      return c || x.i - y.i;
+    }
+    if (order.key === 'name') c = text(uploadName(a), uploadName(b));
+    else if (order.key === 'type') c = text(KIND_LABEL[a.kind], KIND_LABEL[b.kind]);
+    else if (order.key === 'device') c = text(deviceName(a.device), deviceName(b.device));
+    else c = a.atMs - b.atMs;
+    c *= sign;
+    return c || (b.atMs - a.atMs) || x.i - y.i;
+  }).map(({ item }) => item);
+}
+
 /** Every chunk of a multi-chunk upload has been loaded. */
 export const uploadComplete = (item: UploadItem) => !!item.file && !!item.parts && item.parts.length === item.file.value.chunks;
 

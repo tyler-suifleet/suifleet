@@ -32,4 +32,20 @@ const typed=L.uploadList([],[logFile('logs','application/vnd.suifleet.logs+json'
 assert.deepEqual(typed.map(i=>i.kind),['file','diagnostics','logs'],'only matching stream and content type become log kinds');
 assert.deepEqual(L.pendingDiagnostics([{device:'0xa',atMs:15}],[],[logFile('diagnostics','application/vnd.suifleet.diagnostics+json',20)]),[],'a diagnostics file answers a request');
 assert.equal(L.pendingDiagnostics([{device:'0xa',atMs:15}],[],[logFile('logs','application/vnd.suifleet.logs+json',20)]).length,1);
+// Sorting by any column; clicking twice reverses; unknown sizes stay last.
+{
+  const sized=[{...archive('0xa',0,0,1000),size:'5000'},{...archive('0xb',0,2,2000)},{...archive('0xa',1,1,3000),size:'100'}];
+  const rows=L.uploadList(sized,[file('0xb','u9',0,1,1500,{key:'zeta.bin',total_size:'9000'})],none,name);
+  const by=(key,dir)=>L.sortUploads(rows,{key,dir},name).map(i=>L.uploadName(i));
+  assert.deepEqual(by('uploaded','desc'),['Diagnostics #1','Crash report #0','zeta.bin','Logs #0']);
+  assert.deepEqual(by('uploaded','asc'),['Logs #0','zeta.bin','Crash report #0','Diagnostics #1']);
+  assert.deepEqual(by('size','desc'),['zeta.bin','Logs #0','Diagnostics #1','Crash report #0'],'largest first; unknown size last');
+  assert.deepEqual(by('size','asc'),['Diagnostics #1','Logs #0','zeta.bin','Crash report #0'],'unknown size stays last either way');
+  assert.deepEqual(by('name','asc'),['Crash report #0','Diagnostics #1','Logs #0','zeta.bin']);
+  assert.deepEqual(L.sortUploads(rows,{key:'device',dir:'asc'},name).map(i=>name(i.device)),['pi-lab-diag','pi-lab-diag','sensor-07','sensor-07']);
+  assert.deepEqual(L.sortUploads(rows,{key:'type',dir:'desc'},name).map(i=>i.kind),['logs','file','diagnostics','crash']);
+  assert.deepEqual(L.nextSort(L.DEFAULT_SORT,'uploaded'),{key:'uploaded',dir:'asc'},'second click reverses');
+  assert.deepEqual(L.nextSort(L.DEFAULT_SORT,'name'),{key:'name',dir:'asc'});
+  assert.deepEqual(L.nextSort(L.DEFAULT_SORT,'size'),{key:'size',dir:'desc'});
+}
 console.log('PASS: unified data list merges archives and multi-chunk uploads, filters by device/type/text, sorts newest first and tracks pending diagnostics');

@@ -30,7 +30,7 @@ import { WALRUS_AGGREGATOR } from '@/lib/constants';
 import { type LogQuery } from '@/lib/archive-search';
 import { shadowDocumentsView } from '@/lib/shadow-documents';
 import { textPreview, downloadName, exportBytes, type DataRow } from '@/lib/data-browser';
-import { KIND_LABEL, archiveId, formatBytes, pendingDiagnostics, uploadComplete, uploadList, type ArchiveEntry, type UploadItem, type UploadKind } from '@/lib/data-list';
+import { DEFAULT_SORT, KIND_LABEL, archiveId, formatBytes, nextSort, pendingDiagnostics, sortUploads, uploadComplete, uploadList, uploadName, type ArchiveEntry, type SortKey, type SortOrder, type UploadItem, type UploadKind } from '@/lib/data-list';
 
 const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 /** Devices whose recent archives are listed without choosing a device. */
@@ -262,7 +262,8 @@ export default function FleetDataPage() {
   }
 
   const canRead=role==='owner'||role==='support';
-  const items=uploadList(canRead?entries:[],fileRows,{device,kind,search},nameOf);
+  const [sort,setSort]=useState<SortOrder>(DEFAULT_SORT);
+  const items=sortUploads(uploadList(canRead?entries:[],fileRows,{device,kind,search},nameOf),sort,nameOf);
   const waiting=pendingDiagnostics(requested,entries,fileRows).filter(r=>!device||r.device===device);
   const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
   const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
@@ -290,12 +291,12 @@ export default function FleetDataPage() {
         {message && <p role="status" className="border-b border-slate-100 px-3 py-2 text-sm">{message}</p>}
         {!SEAL_SETTINGS && <p className="border-b border-slate-100 px-3 py-2 text-sm">An administrator needs to set up the encryption service before you can open private archives.</p>}
         <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50"><tr><th className={th}>Name</th><th className={th}>Type</th><th className={th}>Device</th><th className={th}>Uploaded</th><th className={`${th} text-right`}>Size</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
+          <thead className="border-b border-slate-200 bg-slate-50"><tr>{(([["name","Name"],["type","Type"],["device","Device"],["uploaded","Uploaded"],["size","Size"]]) as [SortKey,string][]).map(([key,label])=>{const active=sort.key===key;return <th key={key} className={`${th} ${key==="size"?"text-right":""}`} aria-sort={active?(sort.dir==="asc"?"ascending":"descending"):"none"}><button type="button" className={`inline-flex items-center gap-1 uppercase hover:text-slate-900 ${active?"text-slate-900":""}`} onClick={()=>setSort(nextSort(sort,key))}>{label}<span aria-hidden className={active?"":"opacity-0"}>{active&&sort.dir==="asc"?"▲":"▼"}</span></button></th>;})}<th className={th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Diagnostics</td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
             {items.map(item=><Fragment key={item.id}>
               <tr className="hover:bg-slate-50">
-                <td className={`${td} max-w-[18rem] truncate font-medium text-slate-900`} title={item.file?item.file.value.key:undefined}>{item.file?(item.file.value.key || item.file.value.stream):`${KIND_LABEL[item.kind]} #${item.archive!.index}`}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
+                <td className={`${td} max-w-[18rem] truncate font-medium text-slate-900`} title={item.file?item.file.value.key:undefined}>{uploadName(item)}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
                 <td className={td}>{KIND_LABEL[item.kind]}</td>
                 <td className={`${td} max-w-[12rem] truncate`} title={item.device}>{nameOf(item.device)}</td>
                 <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>

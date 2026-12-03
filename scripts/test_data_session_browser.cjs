@@ -50,6 +50,16 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     const reads = () => page.evaluate(() => window.__control.reads.length);
 
     await waitText("granted support account");
+    // Columns are sortable: newest first by default; a header click sorts, a second click reverses.
+    const header = (name) => page.getByRole("columnheader", { name });
+    assert.equal(await header("Uploaded").getAttribute("aria-sort"), "descending");
+    await header("Size").getByRole("button").click();
+    assert.equal(await header("Size").getAttribute("aria-sort"), "descending");
+    assert.equal(await header("Uploaded").getAttribute("aria-sort"), "none");
+    await header("Size").getByRole("button").click();
+    assert.equal(await header("Size").getAttribute("aria-sort"), "ascending");
+    await header("Uploaded").getByRole("button").click();
+    assert.equal(await header("Uploaded").getAttribute("aria-sort"), "descending");
     await openButton.waitFor();
     await page.getByRole("button", { name: "Storage details" }).first().click();
     await waitText("Originally purchased through storage period (Walrus epoch) 100");
