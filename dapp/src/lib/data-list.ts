@@ -4,7 +4,8 @@ import { logFileStream, type Anchor } from './fleet-bulk';
 import type { DataRow } from './data-browser';
 
 /** `size`: stored byte length from the fleet's storage record, when known. */
-export type ArchiveEntry = { device: string; index: number; anchor: Anchor; size?: string };
+/** `expired`: storage ended (the index entry remains, the data is gone); `endEpoch`: paid-through period. */
+export type ArchiveEntry = { device: string; index: number; anchor: Anchor; size?: string; expired?: boolean; endEpoch?: number };
 export type UploadKind = 'logs' | 'diagnostics' | 'crash' | 'file';
 export type UploadItem = {
   id: string; device: string; kind: UploadKind; atMs: number;
@@ -112,4 +113,12 @@ export const uploadComplete = (item: UploadItem) => !!item.file && !!item.parts 
 export function pendingDiagnostics(pending: { device: string; atMs: number }[], archives: ArchiveEntry[], files: DataRow[] = []) {
   return pending.filter(p => !archives.some(a => a.device === p.device && Number(a.anchor.kind) === 1 && Number(a.anchor.at_ms) >= p.atMs - 60_000)
     && !files.some(f => f.device === p.device && logFileStream(f.value.stream, f.value.content_type) === 'diagnostics' && Number(f.atMs) >= p.atMs - 60_000));
+}
+
+/** The current Walrus storage period's start and length, for turning periods into dates. */
+export type EpochClock = { epoch: number; startMs?: number; durationMs: number };
+/** When storage period `endEpoch` begins, i.e. when data paid through it stops being kept. */
+export function storageEndDate(endEpoch: number, clock: EpochClock | undefined): Date | undefined {
+  if (!clock || clock.startMs === undefined || !Number.isFinite(clock.durationMs) || clock.durationMs <= 0) return undefined;
+  return new Date(clock.startMs + (endEpoch - clock.epoch) * clock.durationMs);
 }

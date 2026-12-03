@@ -54,6 +54,16 @@ export async function readStreamPolicies(client: Parameters<typeof readFleetData
  */
 export async function liveArchiveEntries(client: Pick<SuiGrpcClient, 'getObject' | 'getDynamicField'> & Partial<Pick<SuiGrpcClient, 'getObjects'>>,
   config: FleetDataConfig, device: string, entries: {index: number; anchor: Anchor}[], epoch: number) {
+  return (await archiveEntryStatus(client, config, device, entries, epoch)).filter(entry => !entry.expired)
+    .map(({ index, anchor, size }) => ({ index, anchor, size: size! }));
+}
+
+/** Every listed upload with whether its storage has ended. The on-chain index keeps an
+ * upload's type, time and paid-through period after Walrus drops its data, so expired
+ * uploads can still be listed (they just cannot be opened). A missing storage record
+ * means the upload was released or reclaimed: also no longer stored. */
+export async function archiveEntryStatus(client: Pick<SuiGrpcClient, 'getObject' | 'getDynamicField'> & Partial<Pick<SuiGrpcClient, 'getObjects'>>,
+  config: FleetDataConfig, device: string, entries: {index: number; anchor: Anchor}[], epoch: number) {
   if (!Number.isSafeInteger(epoch) || epoch < 0) throw Error('Invalid Walrus epoch');
   const { object } = await client.getObject({ objectId: config.storageId, include: { content: true } });
   const [origin, module, name] = normalizeStructTag(object.type).split('::');
@@ -75,16 +85,15 @@ export async function liveArchiveEntries(client: Pick<SuiGrpcClient, 'getObject'
       } catch (error) { if (error instanceof ObjectError && error.reason === 'notFound') { values.push(undefined); continue; } throw error; }
     }
   }
-  const live: {index: number; anchor: Anchor; size: string}[] = [];
-  entries.forEach((entry, n) => {
-    if (!values[n]) return;
+  return entries.map((entry, n) => {
+    if (!values[n]) return { ...entry, expired: true, endEpoch: entry.anchor.end_epoch, size: undefined as string | undefined };
     const record = RecordBcs.parse(values[n]!);
     if (!record.device_id || id(record.device_id) !== id(device) || BigInt(record.blob_id) !== BigInt(entry.anchor.blob_id)
       || record.end_epoch < entry.anchor.end_epoch) throw Error('Foreign archive record');
-    // The record's size is the stored upload's byte length, shown in the Data list.
-    if (record.end_epoch > epoch) live.push({ ...entry, size: String(record.size) });
+    // The record's size is the stored upload's byte length, shown in the Data list; its
+    // end period includes any later owner extension.
+    return { ...entry, expired: record.end_epoch <= epoch, endEpoch: record.end_epoch, size: String(record.size) as string | undefined };
   });
-  return live;
 }
 
 /** Finite browser-triggered extension; the contract refuses expired archives,
@@ -96,3 +105,4 @@ export function extendStreamArchiveTx(config: FleetDataConfig, storage: StorageC
   tx.moveCall({target:`${storage.packageId}::fleet_storage::extend_stream_blob`,arguments:[tx.object(config.storageId),tx.object(config.budgetId),tx.object(cap),tx.object(storage.walrus.system),tx.pure.address(blob),tx.pure.u32(epochs)]});
   return tx;
 }
+

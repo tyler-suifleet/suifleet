@@ -26,3 +26,35 @@ assert.equal(plan.loose.length,1,'selection must not mutate source scan');
  assert.throws(()=>policy.extendStreamArchiveTx(config,{packageId:id('0x84'),walrus:{system:id('0x85')}},id('0xc1'),'bad',13));
  console.log('stream retention bounds, introduction origin, owner transaction and non-destructive selection PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Expired uploads stay listed: archiveEntryStatus marks each anchor live/expired from its
+// storage record (later extensions count), a missing record is expired, and
+// liveArchiveEntries keeps only live ones.
+(async () => {
+  const {bcs} = appRequire('@mysten/sui/bcs');
+  const {FleetStorageBcs} = load('lib/fleet-budget.ts'), {RecordBcs} = load('lib/retention.ts');
+  const origin = id('0x99'), device = id('0xd1'), blobs = [id('0xa0'), id('0xa1'), id('0xa2')];
+  const quota = {period_ms:0n,encoded_bytes_per_period:0n,uploads_per_period:0n,max_blob_size:0n,write_fees_per_period:0n};
+  const storage = FleetStorageBcs.serialize({id:config.storageId,version:1n,budget_id:config.budgetId,pool:null,wal:{value:0n},default_quota:quota,blob_count:0n,total_encoded_bytes:0n,total_write_fees:0n}).toBytes();
+  const record = (n, end) => RecordBcs.serialize({device_id:device,blob_id:BigInt(n+1),size:BigInt(100*(n+1)),encoded_size:0n,end_epoch:end,uploaded_at_ms:0n}).toBytes();
+  // Blob 0: extended past now (anchor said 4). Blob 1: ended at 601. Blob 2: record gone.
+  const records = {[blobs[0]]: record(0, 700), [blobs[1]]: record(1, 601)};
+  const client = {
+    getObject: async () => ({object:{type:`${origin}::fleet_storage::FleetStorage`,owner:{$kind:'Shared'},content:storage}}),
+    getDynamicField: async ({name}) => {
+      const key = id(bcs.Address.parse(name.bcs));
+      if (!records[key]) { const {ObjectError} = appRequire('@mysten/sui/client'); throw new ObjectError('notFound','missing',{reason:'notFound'}); }
+      return {dynamicField:{value:{type:`${origin}::fleet_storage::BlobRecord`,bcs:records[key]}}};
+    },
+  };
+  const entries = blobs.map((blob, n) => ({index:n, anchor:{blob_object_id:blob, blob_id:String(n+1), end_epoch:[4,601,590][n]}}));
+  const status = await policy.archiveEntryStatus(client, config, device, entries, 601);
+  assert.deepEqual(status.map(e => [e.index, e.expired, e.endEpoch, e.size]), [[0,false,700,'100'],[1,true,601,'200'],[2,true,590,undefined]]);
+  assert.deepEqual((await policy.liveArchiveEntries(client, config, device, entries, 601)).map(e => [e.index, e.size]), [[0,'100']]);
+  // Periods become dates from the current period's start and length.
+  const {storageEndDate} = load('lib/data-list.ts'), day = 86_400_000, start = Date.UTC(2026, 11, 3);
+  assert.equal(storageEndDate(601, {epoch:603, startMs:start, durationMs:day}).toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.equal(storageEndDate(610, {epoch:603, startMs:start, durationMs:day}).toISOString(), '2026-12-10T00:00:00.000Z');
+  assert.equal(storageEndDate(610, {epoch:603, durationMs:day}), undefined, 'no date without a known period start');
+  console.log('expired uploads listed with end period and size; missing records expired; live filter unchanged; period dates PASS');
+})().catch(e => { console.error(e); process.exit(1); });

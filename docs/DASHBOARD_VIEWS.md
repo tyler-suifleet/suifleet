@@ -176,6 +176,8 @@ never invented. Chunks of one device/stream/upload appear as one row.
 After confirmation the list shows a "waiting for the device" row until that
 device anchors a diagnostics archive.
 
+**Expired uploads stay listed.** Each upload is paid for through a storage period (one day on testnet, two weeks on mainnet, set by log retention in Settings). When that ends, Walrus stops keeping the data, but the fleet's on-chain index still records the upload's type, device, time, size and end period. The list shows such rows greyed out with **Expired** and the date storage ended, and they cannot be opened. An upload whose storage record was released or reclaimed is also shown as expired.
+
 **Opening a file** uses a signed five-minute Seal session and fresh
 deployment/account/network checks. Generic readers use the scoped reader policy;
 a legacy support grant alone does not authorize scoped data. Owners use their

@@ -20,7 +20,7 @@ import { useCurrentAccount } from "@/hooks/useCurrentAccount";
 import { useDevices } from '@/hooks/useDevices';
 import { useFleetTransaction } from '@/hooks/useFleetTransaction';
 import { useFleetDataAdapter } from '@/hooks/useFleetDataAdapter';
-import { liveArchiveEntries } from "@/lib/stream-retention";
+import { archiveEntryStatus, liveArchiveEntries } from "@/lib/stream-retention";
 import { fetchManagedBudget, fetchBudgets } from "@/lib/fleet-budget";
 import { linkedDevice } from '@/lib/device-services';
 import { readDeviceData, readFleetData, listFleetDeviceIds } from '@/lib/fleet-data';
@@ -31,7 +31,7 @@ import { WALRUS_AGGREGATOR } from '@/lib/constants';
 import { type LogQuery } from '@/lib/archive-search';
 import { shadowDocumentsView } from '@/lib/shadow-documents';
 import { textPreview, downloadName, exportBytes, type DataRow } from '@/lib/data-browser';
-import { DEFAULT_SORT, KIND_LABEL, typeLabel, archiveId, formatBytes, nextSort, pendingDiagnostics, sortUploads, uploadComplete, uploadList, uploadName, type ArchiveEntry, type SortKey, type SortOrder, type UploadItem, type UploadKind } from '@/lib/data-list';
+import { DEFAULT_SORT, KIND_LABEL, typeLabel, archiveId, formatBytes, nextSort, pendingDiagnostics, sortUploads, uploadComplete, uploadList, uploadName, storageEndDate, type ArchiveEntry, type EpochClock, type SortKey, type SortOrder, type UploadItem, type UploadKind } from '@/lib/data-list';
 
 const noQuery:LogQuery={text:'',source:'',caseSensitive:false};
 /** Devices whose recent archives are listed without choosing a device. */
@@ -47,7 +47,7 @@ export default function FleetDataPage() {
   // Filters
   const [device,setDevice]=useState(''),[kind,setKind]=useState<''|UploadKind>(''),[search,setSearch]=useState('');
   // Archives (logs, diagnostics, crash)
-  const [entries,setEntries]=useState<ArchiveEntry[]>([]),[counts,setCounts]=useState<Record<string,number>>({});
+  const [clock,setClock]=useState<EpochClock>(),[entries,setEntries]=useState<ArchiveEntry[]>([]),[counts,setCounts]=useState<Record<string,number>>({});
   const [loading,setLoading]=useState(false),[loaded,setLoaded]=useState(false);
   const [archive,setArchive]=useState<Archive>(),[opened,setOpened]=useState<ArchiveEntry>();
   const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -117,7 +117,11 @@ export default function FleetDataPage() {
     const current=generation.current;setLoading(true);
     try {
       const {walrus,TESTNET_WALRUS_PACKAGE_CONFIG}=await import('@mysten/walrus');
-      const epoch=(await client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus.systemState()).committee.epoch;
+      const storage=client.$extend(walrus({packageConfig:TESTNET_WALRUS_PACKAGE_CONFIG})).walrus;
+      const epoch=(await storage.systemState()).committee.epoch;
+      // Period length and start turn paid-through periods into dates; optional.
+      storage.stakingState().then(st=>{const done=st.epoch_state.$kind==='EpochChangeDone'?Number(st.epoch_state.EpochChangeDone):undefined;
+        if(current===generation.current)setClock({epoch,durationMs:Number(st.epoch_duration),startMs:Number.isFinite(done)?done:undefined});}).catch(()=>{});
       const found:ArchiveEntry[]=[],count:Record<string,number>={};let failed=0;
       for(let i=0;i<targets.length;i+=5) await Promise.all(targets.slice(i,i+5).map(async d=>{
         try{
@@ -126,7 +130,7 @@ export default function FleetDataPage() {
           if(!Number.isSafeInteger(n)) throw Error('Archive index exceeds browser limits');
           count[d]=n;if(!n)return;
           const {entries:page}=await readAnchorEntries(client,DATA_CONFIG,d,Math.max(0,n-32),32);
-          for(const e of await liveArchiveEntries(client,DATA_CONFIG,d,page,epoch))found.push({device:d,...e});
+          for(const e of await archiveEntryStatus(client,DATA_CONFIG,d,page,epoch))found.push({device:d,...e});
         }catch{failed++;}
       }));
       if(current===generation.current){setEntries(found);setCounts(count);setMessage(failed?`Uploads from ${failed} device${failed===1?'':'s'} could not be read right now.`:'');}
@@ -267,7 +271,7 @@ export default function FleetDataPage() {
   const items=sortUploads(uploadList(canRead?entries:[],fileRows,{device,kind,search},nameOf),sort,nameOf);
   const waiting=pendingDiagnostics(requested,entries,fileRows).filter(r=>!device||r.device===device);
   const deviceOptions=[...new Set([...fleetDevices,...(device?[device]:[])])];
-  const latest=device?entries.filter(e=>e.device===device).sort((a,b)=>b.index-a.index)[0]:undefined;
+  const latest=device?entries.filter(e=>e.device===device&&!e.expired).sort((a,b)=>b.index-a.index)[0]:undefined;
   const filtered=!!(device||kind||search.trim());
   const [info,setInfo]=useState<string>(),[progress,setProgress]=useState<{id:string;text:string}>();
   const preview=openedFile?.item.file?textPreview(openedFile.bytes,openedFile.item.file.value.content_type):undefined;
@@ -277,6 +281,7 @@ export default function FleetDataPage() {
   const linkButton=`${BTN_PLAIN} text-[#185bb0] hover:underline disabled:text-slate-400 disabled:no-underline`;
   const hide=(onClick:()=>void)=><button className={button} aria-label="Hide" title="Hide (the decrypted copy is discarded)" onClick={onClick}>Hide</button>;
   const when=(ms:number)=>ms?new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'—';
+  const ends=(entry:ArchiveEntry)=>{const d=entry.endEpoch===undefined?undefined:storageEndDate(entry.endEpoch,clock);return d?d.toLocaleDateString(undefined,{dateStyle:'medium'}):undefined;};
   return <div className="space-y-3">
     <PageHeader title="Data" subtitle="Logs and files your devices uploaded. Items are encrypted; opening one verifies the device's signature and decrypts it in this browser." />
     {!DATA_CONFIG ? <ReportingReadiness /> : !account ? <p className={card}>Connect a wallet to see this fleet&apos;s uploads.</p> : <>
@@ -296,14 +301,16 @@ export default function FleetDataPage() {
           <tbody className="divide-y divide-slate-100">
             {waiting.map(r=><tr key={`waiting-${r.device}`} className="text-slate-500"><td className={td}><em>Requested {new Date(r.atMs).toLocaleTimeString()}</em></td><td className={td}>Logs <Reason kind="diagnostics" /></td><td className={td}>{nameOf(r.device)}</td><td className={td} colSpan={3}>Waiting for the device to upload…</td></tr>)}
             {items.map(item=><Fragment key={item.id}>
-              <tr className="hover:bg-slate-50">
-                <td className={`${td} max-w-[18rem] truncate font-medium text-slate-900`} title={item.file?item.file.value.key:undefined}>{uploadName(item)}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
+              <tr className={item.archive?.expired?'text-slate-500':'hover:bg-slate-50'}>
+                <td className={`${td} max-w-[18rem] truncate font-medium ${item.archive?.expired?'text-slate-500':'text-slate-900'}`} title={item.file?item.file.value.key:undefined}>{uploadName(item)}{item.file&&item.file.value.chunks>1&&!uploadComplete(item)&&<span className="ml-1 text-xs font-normal text-slate-500">({item.parts!.length}/{item.file.value.chunks} parts)</span>}</td>
                 <td className={td}>{typeLabel(item.kind)}{item.kind!=='file'&&<> <Reason kind={item.kind} /></>}</td>
                 <td className={`${td} max-w-[12rem] truncate`} title={item.device}>{nameOf(item.device)}</td>
                 <td className={`${td} whitespace-nowrap text-slate-600`}>{when(item.atMs)}</td>
                 <td className={`${td} whitespace-nowrap text-right text-slate-600`}>{item.file?formatBytes(item.file.value.total_size):item.archive?.size?formatBytes(item.archive.size):'—'}</td>
                 <td className={`${td} whitespace-nowrap text-right`}>
-                  {progress?.id===item.id
+                  {item.archive?.expired
+                    ? <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600" title={`Storage ended${ends(item.archive)?` ${ends(item.archive)}`:''}. Its data is no longer kept, so it can't be opened.`}>Expired{ends(item.archive)?` ${ends(item.archive)}`:''}</span>
+                    : progress?.id===item.id
                     ? <span role="status" className="inline-flex items-center gap-1.5 text-slate-600"><span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />{progress.text}</span>
                     : <button className={BTN_ROW} aria-label={`Open ${item.kind==='file'?'file':`${KIND_LABEL[item.kind].toLowerCase()} logs`} from ${nameOf(item.device)}, ${when(item.atMs)}`} disabled={busy || !SEAL_SETTINGS} onClick={()=>void (item.archive?open(item.archive):openFile(item))}>Open</button>}
                   <button className={`${BTN_PLAIN} ml-2 h-8 w-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700`} aria-label="Storage details" aria-expanded={info===item.id} onClick={()=>setInfo(info===item.id?undefined:item.id)}><svg aria-hidden viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" /></svg></button>
@@ -311,7 +318,9 @@ export default function FleetDataPage() {
               </tr>
               {info===item.id && <tr className="bg-slate-50 text-xs text-slate-600"><td className={td} colSpan={6}>
                 {item.archive
-                  ? <>Originally purchased through storage period (Walrus epoch) {item.archive.anchor.end_epoch}. Availability is verified when opened; this original period does not establish current renewal or availability.</>
+                  ? item.archive.expired
+                    ? <>Storage ended{ends(item.archive)?` on ${ends(item.archive)}`:''}. The upload stays listed, but its data is no longer kept and it can&apos;t be opened. To keep future logs longer, change log retention in Settings.</>
+                    : <>Stored{ends(item.archive)?` until about ${ends(item.archive)}`:''}{item.archive.endEpoch!==undefined?` (storage period ${item.archive.endEpoch})`:''}. Availability is checked again when opened.</>
                   : <>Stream {item.file!.value.stream} · {item.file!.value.content_type} · upload {item.file!.value.upload} · {item.file!.value.chunks} part{item.file!.value.chunks===1?'':'s'}. Metadata, sizes and the plaintext SHA-256 are public.</>}
                 <span className="ml-1 break-all">Device {item.device}.</span>
               </td></tr>}

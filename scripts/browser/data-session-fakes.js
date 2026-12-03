@@ -8,7 +8,7 @@ const control = { keys: [], reads: [], fleet: "fleet-a" };
 window.__control = control;
 
 const account = { address: operator, chains: ["sui:localnet"] };
-const client = { $extend: () => ({ walrus: { systemState: async () => ({committee:{epoch:0}}) } }) };
+const client = { $extend: () => ({ walrus: { systemState: async () => ({committee:{epoch:5}}), stakingState: async () => ({ epoch_duration: "86400000", epoch_state: { $kind: "EpochChangeDone", EpochChangeDone: String(Date.UTC(2026, 11, 3)) } }) } }) };
 const wallet = {
   stores: { $connection: { get: () => ({ account }) }, $currentNetwork: { get: () => "localnet" } },
   signPersonalMessage: async () => ({ signature: "signed" }),
@@ -43,7 +43,8 @@ export const fetchManagedBudget = async () => { throw Error("Unexpected managed 
 export const readFleetData = async () => ({ support: [operator] });
 export const readDeviceData = async () => ({ id: "0xe1", anchor_count: "1" });
 export const listFleetDeviceIds = async () => ({ devices: [device], cursor: null, hasNextPage: false });
-export const readAnchorEntries = async () => ({ entries: [{ index: 0, anchor: { kind: 0, at_ms: "1", end_epoch: 100 } }], next: 1 });
+// Index 1 is an older-period upload whose storage has ended (still listed, not openable).
+export const readAnchorEntries = async () => ({ entries: [{ index: 0, anchor: { kind: 0, at_ms: "1", end_epoch: 100 } }, { index: 1, anchor: { kind: 1, at_ms: "2", end_epoch: 3 } }], next: 2 });
 export const fetchBudgets = async () => [];
 export const archiveDecryptor = async () => () => {};
 // Each archive read waits until the test resolves it.
@@ -56,7 +57,8 @@ export const WALRUS_AGGREGATOR = "";
 export const walrus = () => ({});
 export const TESTNET_WALRUS_PACKAGE_CONFIG = {};
 
-export const liveArchiveEntries = async (_client,_config,_device,entries) => entries;
+export const liveArchiveEntries = async (_client,_config,_device,entries) => entries.filter(e => e.anchor.end_epoch > 5);
+export const archiveEntryStatus = async (_client,_config,_device,entries,epoch) => entries.map(e => ({ ...e, expired: e.anchor.end_epoch <= epoch, endEpoch: e.anchor.end_epoch }));
 
 export const parseCompactHead = () => { throw Error('This session fixture has no compact history'); };
 export const verifyLogFile = () => { throw Error('This session fixture has no device log files'); };

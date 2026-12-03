@@ -32,7 +32,7 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || undefined, headless: true, args: ["--no-sandbox"] });
-    const page = await browser.newPage(), errors = [];
+    const page = await browser.newPage({ timezoneId: "UTC", locale: "en-US" }), errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.clock.install();
     await page.goto(`http://127.0.0.1:${server.address().port}/data?device=${"0x" + "d1".padStart(64, "0")}`);
@@ -50,6 +50,14 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     const reads = () => page.evaluate(() => window.__control.reads.length);
 
     await waitText("granted support account");
+    // An upload whose storage ended stays listed as expired, with its end date and no Open button.
+    const expiredRow = page.getByRole("row").filter({ hasText: "Logs #1" });
+    await expiredRow.getByText("Expired Dec 1, 2026").waitFor({ timeout: 30_000 });
+    assert.equal(await expiredRow.getByRole("button", { name: /^Open/ }).count(), 0, "expired uploads cannot be opened");
+    assert.equal(await page.getByRole("row").filter({ hasText: "Logs #0" }).getByRole("button", { name: /^Open/ }).count(), 1);
+    await expiredRow.getByRole("button", { name: "Storage details" }).click();
+    await waitText("Storage ended on Dec 1, 2026. The upload stays listed");
+    await expiredRow.getByRole("button", { name: "Storage details" }).click();
     // Columns are sortable: newest first by default; a header click sorts, a second click reverses.
     const header = (name) => page.getByRole("columnheader", { name });
     assert.equal(await header("Uploaded").getAttribute("aria-sort"), "descending");
@@ -61,8 +69,8 @@ const fakeDependencies = { name: "data-session-fakes", setup(b) {
     await header("Uploaded").getByRole("button").click();
     assert.equal(await header("Uploaded").getAttribute("aria-sort"), "descending");
     await openButton.waitFor();
-    await page.getByRole("button", { name: "Storage details" }).first().click();
-    await waitText("Originally purchased through storage period (Walrus epoch) 100");
+    await page.getByRole("row").filter({ hasText: "Logs #0" }).getByRole("button", { name: "Storage details" }).click();
+    await waitText("Stored until about Mar 8, 2027 (storage period 100). Availability is checked again when opened.");
 
     // A read completed within its session renders, including an out-of-range timestamp shown raw.
     await openButton.click();
